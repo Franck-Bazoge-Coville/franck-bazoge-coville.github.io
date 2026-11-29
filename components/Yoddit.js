@@ -1,7 +1,4 @@
-'use client';
-import { useRef } from 'react';
-import { gsap, useGSAP, MQ } from '../lib/gsap';
-import { ProjectHead, Did } from './ProjectHead';
+import Project, { Did, Stack } from './Project';
 
 const LAYERS = [
   { name: 'Traefik ingress', sub: 'TLS via cert-manager' },
@@ -9,6 +6,8 @@ const LAYERS = [
   { name: 'gunicorn · Flask 3.1', sub: 'backend pod' },
   { name: 'PostgreSQL 16 · MinIO', sub: 'CloudNativePG · image storage' },
 ];
+const LAYER_Y = [58, 124, 190, 256];
+const LAYER_H = 46;
 
 const STAGES = [
   { name: 'lint', sub: 'Ruff · ESLint' },
@@ -16,79 +15,81 @@ const STAGES = [
   { name: 'build', sub: 'Docker images' },
   { name: 'deploy', sub: 'Kubernetes' },
 ];
-const NODE_X = [40, 213, 387, 560];
+const NODE_X = [70, 180, 290, 400];
+
+function Diagram() {
+  return (
+    <svg className="diagram diagram--wide" viewBox="0 0 640 462" role="img"
+      aria-label="Kubernetes stack: Traefik ingress, Angular frontend, Flask backend, PostgreSQL and MinIO, monitored by Grafana. A GitLab CI pipeline (lint, test, build, deploy) rolls out every merge and adds a deploy marker in Grafana.">
+      <defs>
+        <marker id="yod-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L8 4L0 8z" className="d-head" />
+        </marker>
+        <marker id="yod-b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L8 4L0 8z" className="d-head d-head--acc" />
+        </marker>
+      </defs>
+
+      {/* cluster */}
+      <rect x="20" y="20" width="430" height="300" rx="18" className="d-frame" />
+      <text x="34" y="42" className="d-l">Kubernetes cluster</text>
+
+      {LAYERS.map((l, i) => {
+        const y = LAYER_Y[i];
+        return (
+          <g key={l.name}>
+            <rect x="50" y={y} width="360" height={LAYER_H} rx="10" className="d-box" />
+            <text x="66" y={y + 20} className="d-t">{l.name}</text>
+            <text x="66" y={y + 36} className="d-s">{l.sub}</text>
+            <text x="394" y={y + 28} textAnchor="end" className="d-l">L{i + 1}</text>
+            {i < 3 && <path d={`M230 ${y + LAYER_H} V${LAYER_Y[i + 1] - 2}`} className="d-line draw" pathLength="1" markerEnd="url(#yod-a)" />}
+            <path d={`M410 ${y + LAYER_H / 2} H436`} className="d-dash d-dash--acc" />
+          </g>
+        );
+      })}
+
+      {/* metrics bus to Grafana */}
+      <path d={`M436 ${LAYER_Y[0] + LAYER_H / 2} V${LAYER_Y[3] + LAYER_H / 2}`} className="d-dash d-dash--acc" />
+      <path d="M436 240 H468" className="d-dash d-dash--acc" markerEnd="url(#yod-b)" />
+      <rect x="470" y="200" width="150" height="86" rx="10" className="d-box d-box--acc" />
+      <text x="486" y="226" className="d-t">Grafana</text>
+      <text x="486" y="246" className="d-s">alert thresholds</text>
+      <text x="486" y="262" className="d-s">deploy markers</text>
+
+      {/* pipeline */}
+      <text x="20" y="364" className="d-l">GitLab CI · every merge to main</text>
+      <path d={`M${NODE_X[0]} 400 H${NODE_X[3]}`} className="d-line d-line--soft" />
+      <path d={`M${NODE_X[0]} 400 H${NODE_X[3]}`} className="d-line d-line--acc draw" pathLength="1" />
+      {STAGES.map((s, i) => (
+        <g key={s.name}>
+          <circle cx={NODE_X[i]} cy="400" r="8" className={`pipe-node pipe-node--${i}`} />
+          <text x={NODE_X[i]} y="430" textAnchor="middle" className="d-t">{s.name}</text>
+          <text x={NODE_X[i]} y="447" textAnchor="middle" className="d-s">{s.sub}</text>
+        </g>
+      ))}
+      <circle cx={NODE_X[0]} cy="400" r="3.5" className="pipe-commit" />
+
+      {/* deploy rolls out to the cluster and marks Grafana */}
+      <path d={`M${NODE_X[3]} 391 V324`} className="d-line d-line--acc draw" pathLength="1" markerEnd="url(#yod-b)" />
+      <text x={NODE_X[3] + 10} y="362" className="d-s">rollout</text>
+      <path d={`M${NODE_X[3] + 9} 400 H545 V290`} className="d-dash d-dash--acc" markerEnd="url(#yod-b)" />
+      <text x="553" y="350" className="d-s">deploy marker</text>
+    </svg>
+  );
+}
 
 export default function Yoddit() {
-  const root = useRef();
-
-  useGSAP(
-    () => {
-      const q = gsap.utils.selector(root);
-      const path = q('.pipe__line')[0];
-      const len = path.getTotalLength();
-      gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
-
-      const mm = gsap.matchMedia();
-
-      // desktop: pinned, scroll-scrubbed scene
-      mm.add(`${MQ.motion} and ${MQ.desktop}`, () => {
-        const tl = gsap.timeline({
-          defaults: { ease: 'none' },
-          scrollTrigger: { trigger: root.current, start: 'top top', end: '+=280%', pin: q('.yod__pin')[0], scrub: 0.5 },
-        });
-
-        // 1) the stack rotates into view and explodes into its layers
-        tl.fromTo(q('.stack'), { rotateX: 0, rotateZ: 0, scale: 0.8 }, { rotateX: 58, rotateZ: -36, scale: 1, duration: 1 }, 0);
-        q('.slab').forEach((slab, i) => {
-          tl.fromTo(slab, { z: i * 10 }, { z: i * 78, duration: 1.4 }, 0.6);
-        });
-        tl.from(q('.slab__label'), { autoAlpha: 0, x: -20, stagger: 0.12, duration: 0.6 }, 1.2);
-        tl.from(q('.stack__beam i'), { scaleY: 0, transformOrigin: '50% 0%', duration: 1 }, 1.1);
-
-        // 2) the CI pipeline draws, a commit travels through it, stages light up
-        const dot = q('.pipe__commit')[0];
-        const proxy = { p: 0 };
-        tl.to(path, { strokeDashoffset: 0, duration: 2 }, 2.2);
-        tl.to(proxy, {
-          p: 1,
-          duration: 2,
-          onUpdate: () => {
-            const pt = path.getPointAtLength(proxy.p * len);
-            dot.setAttribute('cx', pt.x);
-            dot.setAttribute('cy', pt.y);
-          },
-        }, 2.2);
-        q('.pipe__node').forEach((node, i) => {
-          tl.to(node, { '--on': 1, duration: 0.2 }, 2.2 + (i / 3) * 2 - 0.05);
-        });
-        tl.from(q('.pipe__label'), { autoAlpha: 0, y: 8, stagger: 0.66, duration: 0.3 }, 2.2);
-        tl.to(q('.stack'), { rotateZ: -24, duration: 2 }, 2.2);
-        tl.to({}, { duration: 1.2 }); // hold the finished state before unpinning
-      });
-
-      // mobile / reduced motion: show the finished state
-      mm.add(`(max-width: 899px), ${MQ.reduce}`, () => {
-        gsap.set(path, { strokeDashoffset: 0 });
-        gsap.set(q('.pipe__node'), { '--on': 1 });
-        gsap.set(q('.stack'), { rotateX: 58, rotateZ: -30 });
-        q('.slab').forEach((slab, i) => gsap.set(slab, { z: i * 60 }));
-      });
-    },
-    { scope: root }
-  );
-
   return (
-    <section ref={root} className="proj yod" id="work" data-scene="1">
-      <div className="yod__pin">
-        <div className="yod__text">
-          <ProjectHead
-            index="01"
-            meta="DevOps · CI/CD · Kubernetes · 5-person team · University of Tartu · 2026"
-            title="Yoddit"
-          >
-            A Reddit-style app (posts, images, likes, live updates) taken all the way to production: every merge
+    <Project
+      id="yoddit"
+      caption="Production stack and CI pipeline"
+      figure={<div data-live><Diagram /></div>}
+      text={
+        <>
+          <p className="proj__summary">
+            A Reddit-style app (posts, images, likes, live updates) taken all the way to production. Every merge
             to <code>main</code> is linted, tested, built into images and deployed to Kubernetes automatically.
-          </ProjectHead>
+          </p>
           <Did
             items={[
               <>Built and maintained the <strong>GitLab CI pipeline</strong>, with secret detection that fails the build.</>,
@@ -96,43 +97,12 @@ export default function Yoddit() {
               <>Audited CI access and replaced it with a <strong>least-privilege</strong> Kubernetes Role.</>,
               <>Health probes, resource limits, Ansible roles, backend tests and most of the documentation.</>,
             ]}
-            tags={['GitLab CI', 'Kubernetes', 'Docker', 'Ansible', 'Grafana', 'Flask', 'Angular', 'PostgreSQL']}
           />
-        </div>
-
-        <div className="yod__visual" aria-label="Exploded view of the Yoddit architecture and its CI pipeline">
-          <div className="stack-wrap">
-            <div className="stack">
-              <span className="stack__beam"><i /></span>
-              {LAYERS.map((l, i) => (
-                <div key={l.name} className="slab" style={{ '--i': i }}>
-                  <div className="slab__face" />
-                  <div className="slab__label">
-                    <b>{l.name}</b>
-                    <small>{l.sub}</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <svg className="pipe" viewBox="0 0 600 130" role="img" aria-label="CI pipeline: lint, test, build, deploy">
-            <path className="pipe__track" d="M40 50 L560 50" />
-            <path className="pipe__line" d="M40 50 L560 50" />
-            {STAGES.map((s, i) => (
-              <g key={s.name} className="pipe__node" transform={`translate(${NODE_X[i]} 50)`}>
-                <circle r="11" className="pipe__ring" />
-                <circle r="5" className="pipe__core" />
-                <g className="pipe__label">
-                  <text y="-22" textAnchor="middle" className="pipe__name">{s.name}</text>
-                  <text y="34" textAnchor="middle" className="pipe__sub">{s.sub}</text>
-                </g>
-              </g>
-            ))}
-            <circle className="pipe__commit" r="4" cx="40" cy="50" />
-          </svg>
-        </div>
-      </div>
-    </section>
+          <Stack items={['GitLab CI', 'Kubernetes', 'Docker', 'Ansible', 'Grafana', 'Flask', 'Angular', 'PostgreSQL']} />
+          {/* TODO: screenshots (live app, green pipeline, Grafana dashboard) -> public/assets/yoddit-*.png */}
+          <p className="note">Team repository is private; source available on request.</p>
+        </>
+      }
+    />
   );
 }
