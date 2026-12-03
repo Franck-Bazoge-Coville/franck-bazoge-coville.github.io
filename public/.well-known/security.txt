@@ -1,0 +1,8 @@
+# Security contact for this site (RFC 9116).
+# It is a static site, but if you find something, I want to hear about it.
+Contact: mailto:[email]
+Expires: 2027-12-31T23:00:00.000Z
+Preferred-Languages: en, fr
+Canonical: https://franck-bazoge-coville.github.io/.well-known/security.txt
+
+# Psst: there is a flag hidden on this site. Robots know where.

@@ -1,4 +1,5 @@
 import { SITE, mailto } from '../lib/site';
+import CommandPalette from './CommandPalette';
 
 export default function Header() {
   return (
@@ -13,6 +14,7 @@ export default function Header() {
           <a href="#about">About</a>
           <a href={mailto}>Email</a>
           <a href={SITE.cv} className="header__cv" download>CV <span aria-hidden="true">↓</span></a>
+          <CommandPalette />
         </nav>
       </div>
     </header>

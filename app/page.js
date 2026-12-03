@@ -9,6 +9,7 @@ import SmallProjects from '../components/SmallProjects';
 import Lab from '../components/Lab';
 import About from '../components/About';
 import Contact from '../components/Contact';
+import PipelineRail from '../components/PipelineRail';
 
 export default function Page() {
   return (
@@ -33,6 +34,8 @@ export default function Page() {
         <About />
         <Contact />
       </main>
+      <div className="spot" aria-hidden="true" />
+      <PipelineRail />
       <Behaviors />
     </>
   );

@@ -51,11 +51,11 @@ export default function Samedis() {
       id="samedis"
       meta={['2025', 'CY Tech', 'Team of 4', 'Real client']}
       title="Samedis Neige: web app for a ski association"
-      summary="The Amicale laïque de Billère takes children skiing on Saturdays. The app turns its spreadsheets into attendance sheets and skill-level groups, a job volunteers used to do by hand every week."
+      summary="For a ski association: turns member spreadsheets into attendance sheets and level groups, a job volunteers did by hand every Saturday."
       role="interface, documentation"
       did={[
-        <>Designed and built the <strong>interface</strong> (login, upload, history, responsive) in the association&apos;s brand.</>,
-        <>Wrote the in-app <strong>help page and user docs</strong>, so volunteers run the weekly job without the dev team.</>,
+        <>Built the <strong>interface</strong> (login, upload, history) in the association&apos;s brand.</>,
+        <>Wrote the <strong>help page and user docs</strong>, so volunteers run it alone.</>,
         <>Fixed the session and logout flow.</>,
       ]}
       stack={['PHP', 'JavaScript', 'CSS', 'CSV processing']}

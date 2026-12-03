@@ -14,9 +14,9 @@ const LANGUAGES = [
 
 const STEPS = [
   ['[year]', 'CY Tech, France: engineering degree.'],
-  ['2025', 'First real client: Samedis Neige. Crowd evacuation simulator.'],
-  ['2026', 'CYedin (Laravel + React) and an eigenfaces app in Java.'],
-  ['Autumn 2026', 'Exchange at the University of Tartu: Yoddit in production, three security courses.'],
+  ['2025', 'First real client: Samedis Neige.'],
+  ['2026', 'CYedin and Eigenfaces.'],
+  ['Autumn 2026', 'Tartu exchange: Yoddit, three security courses.'],
 ];
 
 export default function About() {
@@ -27,9 +27,8 @@ export default function About() {
         <div className="about">
           <div className="about__text" data-reveal>
             <p>
-              I like taking a project all the way: the interface, the backend, and the pipeline that tests,
-              secures and ships it. In team projects I usually own the parts that make everyone faster: CI,
-              monitoring and docs.
+              I like owning a project end to end: the interface, the backend, and the pipeline that tests,
+              secures and ships it. In teams, I take CI, monitoring and docs.
             </p>
             <dl className="kv">
               {LANGUAGES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}

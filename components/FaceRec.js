@@ -44,13 +44,12 @@ export default function FaceRec() {
       id="facerec"
       meta={['2026', 'CY Tech', 'Team of 5']}
       title="Eigenfaces: facial recognition"
-      summary="A desktop app that identifies a person from a photo: faces are projected onto their principal components, compared to a reference database, and unknown faces are rejected with a distance threshold."
+      summary="A desktop app that recognises a face from a photo with eigenfaces (PCA), and rejects unknown faces."
       role="interface, recognition core"
       did={[
-        <>Tuned the <strong>recognition core</strong> (threshold methods, retained variance, a normalisation fix): accuracy went from 85.3% to <strong>94.1%</strong> on the test set.</>,
-        <>Sped up the linear algebra ([N]× faster [training / matching]).</>,
-        <>Built the <strong>JavaFX interface</strong>: drop a photo, get a match or a rejection, browse the reference database.</>,
-        <>Wrote the tests and the performance measurements behind the accuracy curve.</>,
+        <>Tuned the <strong>recognition core</strong>: accuracy from 85.3% to <strong>94.1%</strong>, linear algebra [N]× faster.</>,
+        <>Built the <strong>JavaFX interface</strong>.</>,
+        <>Wrote the tests and the measurements behind the curve.</>,
       ]}
       stack={['Java 21', 'JavaFX', 'PCA / eigenfaces', 'Linear algebra']}
       figure={

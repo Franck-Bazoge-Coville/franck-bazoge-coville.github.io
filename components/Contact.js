@@ -6,8 +6,7 @@ export default function Contact() {
       <div className="wrap">
         <h2 className="h2" id="contact-title">Contact</h2>
         <p className="intro">
-          Looking for a 4 to 6 month DevSecOps or platform engineering internship from June 2027 (France, EU or remote). Email is the fastest way to
-          reach me.
+          4 to 6 month internship from June 2027. Email is the fastest way to reach me.
         </p>
         <ul className="contact__list">
           <li><span className="label">Email</span><a href={mailto}>{SITE.email}</a></li>

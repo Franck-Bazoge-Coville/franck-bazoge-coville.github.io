@@ -1,0 +1,4 @@
+# Hello, human. Robots are bad at keeping secrets.
+User-agent: *
+Allow: /
+Disallow: /not-the-admin-panel/

@@ -33,9 +33,6 @@ export const Frame = ({ title, children }) => (
   </div>
 );
 
-/** A slot for a screenshot that does not exist yet. */
-export const Slot = ({ children }) => <div className="slot">{children}</div>;
-
 /** Standard project card: text on one side, figure on the other. */
 export default function Project({ id, meta, title, summary, role, did, stack, links, figure, caption }) {
   return (
