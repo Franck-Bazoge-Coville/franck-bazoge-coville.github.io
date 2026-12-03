@@ -1,35 +1,25 @@
-import Lettering from './Lettering';
-import { Bubble, Loop, Star, Sparkle } from './Doodles';
+import { SITE, mailto } from '../lib/site';
 
 export default function Contact() {
   return (
-    <section className="contact" id="contact" data-nav="contact" data-live>
-      <Bubble className="boil contact__d1" />
-      <Star className="boil contact__d2" />
-      <Sparkle className="boil contact__d3" />
-
-      <div className="contact__body" data-reveal>
-        <Lettering as="h2" className="contact__title" text={"Let's\ntalk."} />
-        <p className="contact__lede">I&apos;m looking for an internship. The quickest way to reach me:</p>
-        <div className="contact__actions">
-          <Loop className="boil contact__loop" />
-          <a className="pill" href="https://github.com/Franck-Bazoge-Coville">
-            GitHub <span className="pill__arrow" aria-hidden="true">↗</span>
-          </a>
-          {/* TODO: add email and LinkedIn once created, e.g.
-          <a className="pill pill--ghost" href="mailto:...">Email</a>
-          <a className="pill pill--ghost" href="https://www.linkedin.com/in/...">LinkedIn ↗</a> */}
-        </div>
-        <p className="contact__also">
-          <span className="mini">Also built</span>
-          <strong>Crowd evacuation simulator</strong>: a social-force model in Python with a Tkinter animation
-          (CY Tech, 2025).
+    <section className="section contact" id="contact" data-nav="contact" aria-labelledby="contact-title">
+      <div className="wrap">
+        <h2 className="h2" id="contact-title">Contact</h2>
+        <p className="intro">
+          Looking for a 4 to 6 month DevSecOps or platform engineering internship from June 2027 (France, EU or remote). Email is the fastest way to
+          reach me.
         </p>
+        <ul className="contact__list">
+          <li><span className="label">Email</span><a href={mailto}>{SITE.email}</a></li>
+          <li><span className="label">CV</span><a href={SITE.cv} download>Download PDF ↓</a></li>
+          <li><span className="label">LinkedIn</span><a href={SITE.linkedin}>{SITE.linkedin} ↗</a></li>
+          <li><span className="label">GitHub</span><a href={SITE.github}>github.com/Franck-Bazoge-Coville ↗</a></li>
+        </ul>
       </div>
-
-      <footer className="footer">
-        <span>© 2026 Franck Bazoge--Coville</span>
-        <span>Made with Next.js and a lot of markers</span>
+      <footer className="wrap footer">
+        <span>© 2026 {SITE.name}</span>
+        <span>Last updated {SITE.updated}</span>
+        <a href={SITE.github}>GitHub activity ↗</a>
         <a href="#top">Back to top ↑</a>
       </footer>
     </section>

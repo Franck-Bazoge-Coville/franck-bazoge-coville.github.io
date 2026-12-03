@@ -1,14 +1,15 @@
-import Project, { Did, Stack } from './Project';
+import Project from './Project';
 
-const INPUTS = ['young members.csv', 'instructors.csv', 'trip export.csv'];
+// Redrawn top-to-bottom so it stays readable at half the page width.
+const INPUTS = ['members.csv', 'instructors.csv', 'trip export.csv'];
 const OUTPUTS = ['attendance sheet', 'level groups', 'dated history'];
-const ROWS = [60, 150, 240];
-const inPath = (y) => `M180 ${y} C 250 ${y}, 250 150, 300 150`;
-const outPath = (y) => `M400 150 C 450 150, 450 ${y}, 516 ${y}`;
+const COL_X = [20, 170, 320]; // box x, width 140
+const BOX_W = 140;
+const mid = (x) => x + BOX_W / 2;
 
 function Diagram() {
   return (
-    <svg className="diagram diagram--wide" viewBox="0 0 700 300" role="img"
+    <svg className="diagram" viewBox="0 0 480 330" role="img"
       aria-label="Three spreadsheets go into the PHP processing, which produces attendance sheets, level groups and a dated history">
       <defs>
         <marker id="sn-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -19,33 +20,27 @@ function Diagram() {
         </marker>
       </defs>
 
-      <text x="20" y="22" className="d-l">In · spreadsheets</text>
-      <text x="680" y="22" textAnchor="end" className="d-l">Out · ready to print</text>
-
-      {ROWS.map((y, i) => (
-        <path key={`i${i}`} d={inPath(y)} className="d-line draw" pathLength="1" markerEnd="url(#sn-a)" />
-      ))}
-      {ROWS.map((y, i) => (
-        <path key={`o${i}`} d={outPath(y)} className="d-line d-line--acc draw" pathLength="1" markerEnd="url(#sn-b)" />
-      ))}
-
+      <text x="20" y="18" className="d-l">in · spreadsheets</text>
       {INPUTS.map((t, i) => (
         <g key={t}>
-          <rect x="20" y={ROWS[i] - 20} width="160" height="40" rx="10" className="d-box d-box--dashed" />
-          <text x="34" y={ROWS[i] + 5} className="d-s d-s--ink">{t}</text>
+          <rect x={COL_X[i]} y="30" width={BOX_W} height="40" rx="8" className="d-box d-box--dashed" />
+          <text x={mid(COL_X[i])} y="55" textAnchor="middle" className="d-s d-s--ink">{t}</text>
+          <path d={`M${mid(COL_X[i])} 70 C ${mid(COL_X[i])} 100, 240 100, 240 126`} className="d-line" markerEnd="url(#sn-a)" />
         </g>
       ))}
 
-      <rect x="302" y="110" width="96" height="80" rx="10" className="d-box d-box--acc" />
-      <text x="350" y="146" textAnchor="middle" className="d-t">PHP</text>
-      <text x="350" y="164" textAnchor="middle" className="d-s">process</text>
+      <rect x="190" y="130" width="100" height="56" rx="8" className="d-box d-box--acc" />
+      <text x="240" y="155" textAnchor="middle" className="d-t">PHP</text>
+      <text x="240" y="173" textAnchor="middle" className="d-s">process</text>
 
       {OUTPUTS.map((t, i) => (
         <g key={t}>
-          <rect x="520" y={ROWS[i] - 20} width="160" height="40" rx="10" className="d-box" />
-          <text x="534" y={ROWS[i] + 5} className="d-s d-s--ink">{t}</text>
+          <path d={`M240 186 C 240 214, ${mid(COL_X[i])} 214, ${mid(COL_X[i])} 240`} className="d-line d-line--acc" markerEnd="url(#sn-b)" />
+          <rect x={COL_X[i]} y="244" width={BOX_W} height="40" rx="8" className="d-box" />
+          <text x={mid(COL_X[i])} y="269" textAnchor="middle" className="d-s d-s--ink">{t}</text>
         </g>
       ))}
+      <text x="20" y="316" className="d-l">out · ready to print</text>
     </svg>
   );
 }
@@ -53,28 +48,19 @@ function Diagram() {
 export default function Samedis() {
   return (
     <Project
-      layout="left"
       id="samedis"
+      meta={['2025', 'CY Tech', 'Team of 4', 'Real client']}
+      title="Samedis Neige: web app for a ski association"
+      summary="The Amicale laïque de Billère takes children skiing on Saturdays. The app turns its spreadsheets into attendance sheets and skill-level groups, a job volunteers used to do by hand every week."
+      role="interface, documentation"
+      did={[
+        <>Designed and built the <strong>interface</strong> (login, upload, history, responsive) in the association&apos;s brand.</>,
+        <>Wrote the in-app <strong>help page and user docs</strong>, so volunteers run the weekly job without the dev team.</>,
+        <>Fixed the session and logout flow.</>,
+      ]}
+      stack={['PHP', 'JavaScript', 'CSS', 'CSV processing']}
+      figure={<div className="figbox"><Diagram /></div>}
       caption="What the app does every Saturday"
-      figure={<Diagram />}
-      text={
-        <>
-          <p className="proj__summary">
-            For the Amicale laïque de Billère, which takes children skiing on Saturdays. The app turns the
-            association&apos;s member and participant spreadsheets into attendance sheets and skill-level groups,
-            a job volunteers used to do by hand every week.
-          </p>
-          <Did
-            items={[
-              <>Designed and built the <strong>interface</strong>: responsive layout, login, upload and history pages, following the association&apos;s brand guidelines.</>,
-              <>Wrote the in-app <strong>help page</strong> and the user documentation, so volunteers can run it on their own.</>,
-              <>Fixed the session and logout flow.</>,
-            ]}
-          />
-          <Stack items={['PHP', 'JavaScript', 'CSS', 'CSV processing']} />
-          <p className="note">Source on the school GitLab; available on request.</p>
-        </>
-      }
     />
   );
 }

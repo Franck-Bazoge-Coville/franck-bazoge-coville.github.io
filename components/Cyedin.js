@@ -1,44 +1,31 @@
-import Project, { Did, Stack } from './Project';
+import Project, { Frame, Tags } from './Project';
 import DemoVideo from './DemoVideo';
-
-const ROLES = ['Student', 'Company', 'Tutor', 'Jury', 'Admin'];
 
 export default function Cyedin() {
   return (
     <Project
       id="cyedin"
-      layout="left"
-      caption="Walkthrough of the platform (mock data)"
+      meta={['2026', 'CY Tech', 'Team of 3']}
+      title="CYedin: internship platform"
+      summary="One platform where students, companies, tutors, juries and admins follow an internship from the job offer to the final report."
+      role="full-stack developer"
+      did={[
+        <>Built the <strong>dashboards for all five roles</strong> end to end (Laravel controllers, React pages via Inertia), so one app covers the whole internship.</>,
+        <>Added <strong>bulk user import from CSV/XLSX</strong>: admins onboard [N] users in one upload instead of one by one.</>,
+        <>Implemented the internship workflow: offers, applications, student file, tutor follow-up, reports and the jury space.</>,
+        <>Led the UX; every page works down to phone width.</>,
+      ]}
+      stack={['Laravel 12', 'React 19', 'Inertia.js', 'Tailwind', 'PostgreSQL']}
+      links={[{ label: 'Source', href: 'https://github.com/Franck-Bazoge-Coville/CYedin' }]}
       figure={
         <>
-          <div className="video">
+          <Frame title="cyedin · demo">
             <DemoVideo src="/assets/cyedin-demo.mp4" label="Walkthrough of the CYedin platform" />
-          </div>
-          <ul className="roles" aria-label="The five roles, each with its own dashboard">
-            {ROLES.map((r) => <li key={r}>{r}</li>)}
-          </ul>
+          </Frame>
+          <Tags label="Roles, each with its own dashboard" items={['Student', 'Company', 'Tutor', 'Jury', 'Admin']} />
         </>
       }
-      text={
-        <>
-          <p className="proj__summary">
-            One platform where students, companies, tutors, juries and administrators follow an internship from
-            the job offer to the final report, each with their own dashboard.
-          </p>
-          <Did
-            items={[
-              <>Built the <strong>dashboards for all five roles</strong> end to end: Laravel controllers and routes, React pages with Inertia.</>,
-              <>Implemented the <strong>internship workflow</strong>: offers and applications, the student file, tutor follow-up, report submission and the jury space.</>,
-              <>Added <strong>bulk user import from CSV/XLSX</strong> for administrators.</>,
-              <>Led the UX and made the whole platform responsive.</>,
-            ]}
-          />
-          <Stack items={['Laravel 12', 'React 19', 'Inertia.js', 'Tailwind', 'PostgreSQL']} />
-          <a className="pill link--block" href="https://github.com/Franck-Bazoge-Coville/CYedin">
-            Source on GitHub <span className="pill__arrow" aria-hidden="true">↗</span>
-          </a>
-        </>
-      }
+      caption="Walkthrough of the platform (mock data)"
     />
   );
 }

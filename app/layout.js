@@ -1,20 +1,22 @@
 import './globals.css';
-import { Bagel_Fat_One, DM_Sans } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
+import { SITE } from '../lib/site';
 
-// Two typefaces only: a chunky display face for headlines, a clean sans for everything else.
-const display = Bagel_Fat_One({ subsets: ['latin'], weight: '400', variable: '--font-display' });
-const sans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-sans' });
+// Two families only: one sans for everything, one mono for meta, tags, numbers and diagrams.
+const sans = Geist({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-sans' });
+const mono = Geist_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
 export const metadata = {
-  title: 'Franck Bazoge--Coville · Projects',
-  description: 'Engineering student at CY Tech, on exchange at the University of Tartu. Web platforms, DevOps and security.',
+  title: `${SITE.name} · DevSecOps, CI/CD, web security`,
+  description:
+    'I build web apps and secure the pipelines that ship them. Engineering student at CY Tech, on exchange at the University of Tartu. Open to internships from June 2027.',
 };
 
-export const viewport = { themeColor: '#f6b8d1' };
+export const viewport = { themeColor: '#0B0D10', colorScheme: 'dark' };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         {/* lets CSS hide reveal targets only when JS will show them again */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />

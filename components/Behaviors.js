@@ -3,8 +3,8 @@ import { useEffect } from 'react';
 
 /**
  * All the page's scripted behaviour, in one place:
- *  - [data-reveal] gets .is-in the first time it enters the viewport (fade-up, diagram lines draw in)
- *  - [data-live] gets .is-live while on screen (looping diagram animations only run when visible)
+ *  - [data-reveal] gets .is-in the first time it enters the viewport (short fade-in)
+ *  - [data-live] gets .is-live while on screen (the pipeline animation only runs when visible)
  *  - the nav highlights the section you are reading
  */
 export default function Behaviors() {
@@ -14,7 +14,6 @@ export default function Behaviors() {
       return;
     }
 
-    // triggers as soon as the element is a little inside the screen, so it is done long before it is centred
     const reveal = new IntersectionObserver(
       (entries) => entries.forEach((e) => {
         if (e.isIntersecting) { e.target.classList.add('is-in'); reveal.unobserve(e.target); }
@@ -28,18 +27,18 @@ export default function Behaviors() {
     );
     document.querySelectorAll('[data-live]').forEach((el) => live.observe(el));
 
-    const links = document.querySelectorAll('.header__nav a');
-    const sheets = new IntersectionObserver(
+    const links = document.querySelectorAll('.header__nav a[href^="#"]');
+    const sections = new IntersectionObserver(
       (entries) => entries.forEach((e) => {
         if (!e.isIntersecting) return;
-        const group = e.target.dataset.nav;
-        links.forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === `#${group}`));
+        const id = e.target.dataset.nav;
+        links.forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === `#${id}`));
       }),
       { rootMargin: '-45% 0px -54% 0px' }
     );
-    document.querySelectorAll('[data-nav]').forEach((el) => sheets.observe(el));
+    document.querySelectorAll('[data-nav]').forEach((el) => sections.observe(el));
 
-    return () => { reveal.disconnect(); live.disconnect(); sheets.disconnect(); };
+    return () => { reveal.disconnect(); live.disconnect(); sections.disconnect(); };
   }, []);
 
   return null;

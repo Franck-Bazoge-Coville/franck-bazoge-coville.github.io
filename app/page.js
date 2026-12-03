@@ -1,29 +1,39 @@
 import Behaviors from '../components/Behaviors';
 import Header from '../components/Header';
-import Intro from '../components/Intro';
+import Hero from '../components/Hero';
 import Yoddit from '../components/Yoddit';
 import Cyedin from '../components/Cyedin';
 import FaceRec from '../components/FaceRec';
 import Samedis from '../components/Samedis';
+import SmallProjects from '../components/SmallProjects';
+import Lab from '../components/Lab';
 import About from '../components/About';
-import Coursework from '../components/Coursework';
 import Contact from '../components/Contact';
 
 export default function Page() {
   return (
-    <div className="sheet">
+    <>
       <Header />
-      <main>
-        <Intro />
-        <Yoddit />
-        <Cyedin />
-        <FaceRec />
-        <Samedis />
+      <main id="top">
+        <Hero />
+        <section className="section" id="work" data-nav="work" aria-labelledby="work-title">
+          <div className="wrap">
+            <h2 className="h2" id="work-title">Work</h2>
+            <Yoddit />
+            <h3 className="sub">Other projects</h3>
+            <div className="stack-y">
+              <Cyedin />
+              <FaceRec />
+              <Samedis />
+              <SmallProjects />
+            </div>
+          </div>
+        </section>
+        <Lab />
         <About />
-        <Coursework />
         <Contact />
       </main>
       <Behaviors />
-    </div>
+    </>
   );
 }
