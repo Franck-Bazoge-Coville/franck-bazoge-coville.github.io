@@ -929,3 +929,9 @@ html.js .lab__card:not(.is-in) .topics .redact__bar { transition-delay: 0s; }
   .block-head { gap: 14px; margin-bottom: 28px; }
   .minicard { margin-right: -6px; }
 }
+
+/* hero headline: the column next to the terminal is (100vw - ~516px) wide between 861 and 1199px.
+   Size the two no-wrap lines to that column so they never run under the terminal. */
+@media (min-width: 861px) and (max-width: 1199px) {
+  .hl--hero { font-size: clamp(36px, calc((100vw - 530px) / 10.8), 64px); }
+}
