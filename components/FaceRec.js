@@ -47,21 +47,21 @@ export default function FaceRec() {
       summary="A desktop app that recognises a face from a photo with eigenfaces (PCA), and rejects unknown faces."
       role="interface, recognition core"
       did={[
-        <>Tuned the <strong>recognition core</strong>: accuracy from 85.3% to <strong>94.1%</strong>, linear algebra [N]× faster.</>,
+        <>Tuned the <strong>recognition core</strong>: measured accuracy against the share of variance kept, from 85.3% at 80% to <strong>94.1%</strong> at 98%.</>,
         <>Built the <strong>JavaFX interface</strong>.</>,
         <>Wrote the tests and the measurements behind the curve.</>,
       ]}
       stack={['Java 21', 'JavaFX', 'PCA / eigenfaces', 'Linear algebra']}
       figure={
         <>
-          <Frame title="reconnaissance faciale · pca">
+          <Frame title="eigenfaces · pca">
             <img src="/assets/facerec-app-crop.png" loading="lazy" width="896" height="560"
               alt="The app's home screen: drop a photo to identify a face" />
           </Frame>
           <Chart />
         </>
       }
-      caption="App home screen, and accuracy measured on the test set"
+      caption="App home screen (French UI), and accuracy measured on the test set"
     />
   );
 }

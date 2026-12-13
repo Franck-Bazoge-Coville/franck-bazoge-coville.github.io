@@ -30,7 +30,7 @@ export default function CommandPalette() {
       label: 'Copy email address', group: 'Contact', keys: 'clipboard mail', keep: true,
       run: () => navigator.clipboard?.writeText(SITE.email).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1400); }),
     },
-    { label: 'Download CV', group: 'Contact', keys: 'resume pdf', run: () => follow(SITE.cv, true) },
+    ...(SITE.cv ? [{ label: 'Download CV', group: 'Contact', keys: 'resume pdf', run: () => follow(SITE.cv, true) }] : []),
     { label: 'GitHub', group: 'Links', keys: 'code source', run: () => follow(SITE.github) },
     { label: 'LinkedIn', group: 'Links', keys: 'profile', run: () => follow(SITE.linkedin) },
     { label: 'Open the terminal', group: 'Extras', keys: 'shell cli command', run: () => toTerminal() },

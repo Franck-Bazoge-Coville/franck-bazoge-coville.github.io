@@ -19,7 +19,10 @@ export default function Page() {
         <Hero />
         <section className="section" id="work" data-nav="work" aria-labelledby="work-title">
           <div className="wrap">
-            <h2 className="h2" id="work-title">Work</h2>
+            <header className="section-head">
+              <p className="eyebrow">01 <span>/ work</span></p>
+              <h2 className="h2" id="work-title">Work</h2>
+            </header>
             <Yoddit />
             <h3 className="sub">Other projects</h3>
             <div className="stack-y">
@@ -34,7 +37,6 @@ export default function Page() {
         <About />
         <Contact />
       </main>
-      <div className="spot" aria-hidden="true" />
       <PipelineRail />
       <Behaviors />
     </>

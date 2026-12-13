@@ -1,5 +1,3 @@
-'use client';
-import { useState } from 'react';
 import { Links } from './Project';
 
 const COURSES = [
@@ -9,7 +7,6 @@ const COURSES = [
     title: 'Applied Cryptography',
     text: 'Primitives and protocols in Python, ending with a working TLS client.',
     syllabus: ['One-time pad', 'ASN.1 DER', 'HMAC', 'AES', 'RSA', 'ECDSA', 'X.509 CA', 'OCSP', 'ASiC-E', 'ID card', 'JavaCard', 'TLS'],
-    links: [{ label: 'Write-up: a TLS client from scratch', href: '[write-up URL]' }],
   },
   {
     n: 12,
@@ -27,20 +24,17 @@ const COURSES = [
   },
 ];
 
-/** The full topic list starts redacted (the code is private); hover the card or press "declassify" to read it. */
-function Redacted({ items, title }) {
-  const [open, setOpen] = useState(false);
+/**
+ * Every topic is readable by default. With JS and motion allowed, the bars start redacted and
+ * declassify one by one when the card scrolls into view (the card gets .is-in from Behaviors).
+ */
+function Syllabus({ items, title }) {
   return (
-    <div className={`redact${open ? ' is-open' : ''}`}>
-      <div className="redact__head">
-        <span className="label">{open ? 'syllabus · declassified' : 'syllabus · redacted'}</span>
-        <button type="button" className="redact__btn" aria-pressed={open} onClick={() => setOpen((o) => !o)}>
-          {open ? 'redact' : 'declassify'}
-        </button>
-      </div>
-      <p className="redact__body" aria-label={`${title}: all topics`}>
-        {items.map((t, i) => <span key={t} className="redact__bar" style={{ '--i': i }}>{t}</span>)}
-      </p>
+    <div className="redact">
+      <p className="label">syllabus · declassified</p>
+      <ul className="redact__body" aria-label={`${title}: all topics`}>
+        {items.map((t, i) => <li key={t} className="redact__bar" style={{ '--i': i }}>{t}</li>)}
+      </ul>
     </div>
   );
 }
@@ -49,8 +43,11 @@ export default function Lab() {
   return (
     <section className="section" id="lab" data-nav="lab" aria-labelledby="lab-title">
       <div className="wrap">
-        <h2 className="h2" id="lab-title">Security lab work</h2>
-        <p className="intro">University of Tartu, autumn 2026. Course code stays private under course rules.</p>
+        <header className="section-head">
+          <p className="eyebrow">02 <span>/ lab</span></p>
+          <h2 className="h2" id="lab-title">Security lab work</h2>
+        </header>
+        <p className="intro">Three security courses at the University of Tartu, autumn 2026: what I built and broke in each.</p>
         <ol className="lab">
           {COURSES.map((c) => (
             <li key={c.title} className="card lab__card" data-reveal>
@@ -58,11 +55,12 @@ export default function Lab() {
               <p className="label">{c.unit}</p>
               <h3 className="h3">{c.title}</h3>
               <p className="lab__text">{c.text}</p>
-              <Redacted items={c.syllabus} title={c.title} />
+              <Syllabus items={c.syllabus} title={c.title} />
               {c.links && <Links items={c.links} />}
             </li>
           ))}
         </ol>
+        <p className="lab__note">Course code stays private under course rules. Happy to walk through any of it in an interview.</p>
       </div>
     </section>
   );

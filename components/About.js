@@ -8,13 +8,13 @@ const SKILLS = [
 
 const LANGUAGES = [
   ['French', 'native'],
-  ['English', '[level]'],
+  ['English', 'fluent: exchange semester taught in English'],
   ['Estonian', 'learning'],
 ];
 
 const STEPS = [
-  ['[year]', 'CY Tech, France: engineering degree.'],
-  ['2025', 'First real client: Samedis Neige.'],
+  ['2023', 'CY Tech, France: integrated preparatory classes.'],
+  ['2025', 'CY Tech engineering cycle. First real client: Samedis Neige.'],
   ['2026', 'CYedin and Eigenfaces.'],
   ['Autumn 2026', 'Tartu exchange: Yoddit, three security courses.'],
 ];
@@ -23,7 +23,10 @@ export default function About() {
   return (
     <section className="section" id="about" data-nav="about" aria-labelledby="about-title">
       <div className="wrap">
-        <h2 className="h2" id="about-title">About</h2>
+        <header className="section-head">
+          <p className="eyebrow">03 <span>/ about</span></p>
+          <h2 className="h2" id="about-title">About</h2>
+        </header>
         <div className="about">
           <div className="about__text" data-reveal>
             <p>

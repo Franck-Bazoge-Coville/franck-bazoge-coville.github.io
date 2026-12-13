@@ -12,4 +12,6 @@ file per section, with `Project.js` providing the shared card pieces (Meta, Role
 `components/Behaviors.js` is the only page script (fade-ins, pipeline animation while visible, current-section nav).
 Styles are in `app/globals.css`.
 
-Values in `[brackets]` (in `lib/site.js` and `components/`) are placeholders that still need real content.
+To add the CV: put the PDF in `public/` and set `cv` in `lib/site.js`; every CV button comes back.
+Yoddit snippets in `lib/yoddit.js` are real excerpts from the course repo: keep every claim checkable there.
+CTF: console / terminal hint → `robots.txt` → `/not-the-admin-panel/` → forge the base64 `role` cookie to `admin`.

@@ -10,11 +10,11 @@ import { SECTIONS, findSection, goTo } from '../lib/nav';
  */
 const BOOT = 'git push origin main';
 const RUN = [
-  ['✓', 'lint', 'ruff · eslint'],
+  ['✓', 'lint', 'ruff · eslint · helm lint'],
   ['✓', 'test', 'pytest · vitest · secret scan'],
-  ['✓', 'build', 'docker images'],
-  ['✓', 'deploy', 'kubernetes rollout'],
-  ['●', 'grafana', 'deploy marker added'],
+  ['✓', 'build', 'buildah images'],
+  ['✓', 'deploy', 'helm upgrade · staging'],
+  ['●', 'grafana', 'deploy marker on the dashboard'],
 ];
 
 const HELP = [
@@ -23,13 +23,34 @@ const HELP = [
   ['ls', 'projects and sections'],
   ['open <name>', 'jump to one of them'],
   ['contact', 'how to reach me'],
-  ['cv', 'download my CV'],
+  ...(SITE.cv ? [['cv', 'download my CV']] : []),
   ['clear', 'clear the screen'],
 ];
 
 const Muted = ({ children }) => <span className="term__muted">{children}</span>;
 
-function exec(raw, { clear }) {
+// the CTF's breadcrumbs: ls -a shows them, cat reads them
+const FILES = {
+  '.hint': [
+    'Two steps to the flag.',
+    <Muted>1. Robots are bad at keeping secrets.</Muted>,
+    <Muted>2. So are cookies.</Muted>,
+  ],
+  '.env': [
+    <Muted># nice try. A real one would fail the build: secret detection, remember?</Muted>,
+    'ADMIN_AUTH=cookie',
+    'COOKIE_ENCODING=base64   # TODO: sign it. Someday.',
+  ],
+  'robots.txt': [
+    '# Hello, human. Robots are bad at keeping secrets.',
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /not-the-admin-panel/',
+  ],
+};
+const PAST = ['git push origin main', 'kubectl get pods -n yoddit', 'vim .env', 'git rm --cached .env', 'cat robots.txt'];
+
+function exec(raw, { clear, past }) {
   const [first = '', ...rest] = raw.trim().split(/\s+/);
   const cmd = first.toLowerCase();
   const arg = rest.join(' ');
@@ -44,7 +65,20 @@ function exec(raw, { clear }) {
     case 'whoami':
       return [SITE.name, <Muted>engineering student · DevSecOps, CI/CD, web security</Muted>, <Muted>open to internships from June 2027</Muted>];
     case 'ls':
-      return [SECTIONS.map((s) => s.name).join('  ')];
+    case 'dir':
+      if (/^-\w*a/.test(arg)) return [['.', '..', ...Object.keys(FILES), ...SECTIONS.map((s) => s.name)].join('  ')];
+      return [['robots.txt', ...SECTIONS.map((s) => s.name)].join('  ')];
+    case 'cat':
+    case 'less':
+    case 'more': {
+      if (!arg) return [`usage: ${cmd} <file>   (try ls -a)`];
+      const name = arg.replace(/^\.\//, '');
+      if (FILES[name]) return FILES[name];
+      if (findSection(name)) return [`${cmd}: ${name}: Is a directory. Try open ${name}`];
+      return [`${cmd}: ${name}: No such file or directory`];
+    }
+    case 'history':
+      return [...PAST, ...past].map((c, i) => <><Muted>{String(i + 1).padStart(4)}  </Muted>{c}</>);
     case 'open':
     case 'cd': {
       if (!arg) return ['usage: open <name>   (try ls)'];
@@ -57,10 +91,11 @@ function exec(raw, { clear }) {
     case 'email':
       return [
         <>{'email     '}<a href={mailto}>{SITE.email}</a></>,
-        <>{'linkedin  '}<a href={SITE.linkedin}>{SITE.linkedin}</a></>,
+        <>{'linkedin  '}<a href={SITE.linkedin}>{SITE.linkedinLabel}</a></>,
         <>{'github    '}<a href={SITE.github}>github.com/Franck-Bazoge-Coville</a></>,
       ];
     case 'cv':
+      if (!SITE.cv) return [<>CV on request: <a href={mailto}>{SITE.email}</a></>];
       return [<a href={SITE.cv} download>download cv ↓</a>];
     case 'clear':
       clear();
@@ -72,7 +107,7 @@ function exec(raw, { clear }) {
       return ['rm: permission denied. Least privilege, remember?'];
     case 'hint':
     case 'flag':
-      return ['There is a flag hidden on this site.', <Muted>Hint: robots are bad at keeping secrets.</Muted>];
+      return ['There is a flag hidden on this site, two steps away.', <Muted>Hint: ls -a</Muted>];
     case 'exit':
       return [<>There is no exit. Only <a href={mailto}>email</a>.</>];
     case 'ping':
@@ -96,7 +131,7 @@ export default function Terminal() {
   const body = useRef(null);
 
   const run = (raw) => {
-    const out = exec(raw, { clear: () => setLog([]) });
+    const out = exec(raw, { clear: () => setLog([]), past: history.current });
     if (out === null) return;
     if (raw.trim()) history.current.push(raw);
     hIndex.current = history.current.length;

@@ -3,8 +3,23 @@
 /** Mono, muted top line: "2026 · University of Tartu · Team of 5". */
 export const Meta = ({ items }) => <p className="meta">{items.filter(Boolean).join(' · ')}</p>;
 
-/** Your part in a team project, in an accent outline. */
-export const Role = ({ children }) => <p className="role">Role: {children}</p>;
+/** Your part in a team project: a neutral pill (green is kept for actions and measured results). */
+export const Role = ({ children }) => <p className="role"><span>Role </span>{children}</p>;
+
+/**
+ * A row of measured numbers, value first. A value may hold a <span data-count="3111">3,111</span>:
+ * Behaviors counts it up once when it scrolls into view (the final value is in the HTML).
+ */
+export const Metrics = ({ items, source }) => (
+  <div className="metrics">
+    <dl className="metrics__grid">
+      {items.map((m) => (
+        <div key={m.label} className="metric"><dt>{m.label}</dt><dd>{m.value}</dd></div>
+      ))}
+    </dl>
+    {source && <p className="caption">{source}</p>}
+  </div>
+);
 
 /** "What I did": results first, numbers when there are some. */
 export function Did({ items }) {

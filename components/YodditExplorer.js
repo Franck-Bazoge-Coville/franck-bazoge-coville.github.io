@@ -15,6 +15,10 @@ const STAGES = ['lint', 'test', 'build', 'deploy'];
 const NODE_X = [70, 180, 290, 400];
 const ORDER = ['l1', 'l2', 'l3', 'l4', 'grafana', ...STAGES];
 
+// phone layout (CSS shows it below 600px): same parts, stacked, so nothing needs a sideways swipe
+const P_LAYER_Y = [46, 106, 166, 226];
+const P_NODE_X = [50, 137, 224, 311];
+
 /** Tiny YAML colouring: comments dimmed, keys muted, values bright. */
 function Code({ code }) {
   return (
@@ -29,10 +33,7 @@ function Code({ code }) {
   );
 }
 
-function Shot({ shot }) {
-  if (shot.src) return <img className="explore__shot" src={shot.src} alt={shot.alt || ''} loading="lazy" />;
-  return <div className="slot explore__shot">[screenshot: {shot.label}]</div>;
-}
+const Shot = ({ shot }) => <img className="explore__shot" src={shot.src} alt={shot.alt || ''} loading="lazy" />;
 
 export default function YodditExplorer() {
   const [sel, setSel] = useState(null); // null = summary
@@ -40,6 +41,7 @@ export default function YodditExplorer() {
   const [touched, setTouched] = useState(false); // hides the ghost cursor after the first click
   const [view, setView] = useState('code');
   const p = sel && PARTS[sel];
+  const hasShot = Boolean(p?.shot?.src);
   // clicking the open part again goes back to the summary
   const pick = (id) => { setSel((cur) => (cur === id ? null : id)); setView('code'); setHover(null); setTouched(true); };
 
@@ -140,6 +142,67 @@ export default function YodditExplorer() {
               </g>
             )}
           </svg>
+
+          <svg className="diagram diagram--phone" viewBox="0 0 360 480" role="group"
+            aria-label="Yoddit production stack and CI pipeline. Each part is a button that shows what it does and my part in it.">
+            <defs>
+              <marker id="yod-pa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0L8 4L0 8z" className="d-head" />
+              </marker>
+              <marker id="yod-pb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0L8 4L0 8z" className="d-head d-head--acc" />
+              </marker>
+            </defs>
+
+            <rect x="8" y="8" width="344" height="282" rx="12" className="d-frame" />
+            <text x="22" y="32" className="d-l">kubernetes cluster</text>
+            {LAYERS.map((l, i) => {
+              const y = P_LAYER_Y[i];
+              return (
+                <g key={l.id}>
+                  {i < 3 && <path d={`M180 ${y + LAYER_H} V${P_LAYER_Y[i + 1] - 2}`} className="d-line" markerEnd="url(#yod-pa)" />}
+                  <g {...hit(l.id)}>
+                    <rect x="22" y={y} width="316" height={LAYER_H} rx="8" className="d-box" />
+                    <text x="36" y={y + 20} className="d-t">{l.name}</text>
+                    <text x="36" y={y + 37} className="d-s">{l.sub}</text>
+                    <text x="324" y={y + 28} textAnchor="end" className="d-l">L{i + 1}</text>
+                  </g>
+                </g>
+              );
+            })}
+
+            <path d="M290 290 V318" className="d-dash" markerEnd="url(#yod-pa)" />
+            <g {...hit('grafana')}>
+              <rect x="8" y="322" width="344" height="50" rx="8" className="d-box" />
+              <text x="24" y="352" className="d-t">Grafana</text>
+              <text x="112" y="352" className="d-s">alerts ·</text>
+              <text x="180" y="352" className="d-s d-s--acc">deploy markers</text>
+            </g>
+
+            <text x="8" y="400" className="d-l">gitlab ci · every merge to main</text>
+            {STAGES.map((s, i) => (
+              <g key={s} {...hit(s, 'hit--stage')}>
+                <rect x={P_NODE_X[i] - 40} y="410" width="80" height="62" rx="8" className="d-hitbox" />
+              </g>
+            ))}
+            <path d={`M${P_NODE_X[0]} 430 H${P_NODE_X[3]}`} className="d-line d-line--acc" />
+            {STAGES.map((s, i) => (
+              <g key={s} className={`stage${sel === s ? ' is-sel' : ''}`} aria-hidden="true">
+                <circle cx={P_NODE_X[i]} cy="430" r="8" className={`pipe-node pipe-node--${i}`} />
+                <text x={P_NODE_X[i]} y="461" textAnchor="middle" className="d-t">{s}</text>
+              </g>
+            ))}
+            <circle cx={P_NODE_X[0]} cy="430" r="3.5" className="pipe-commit pipe-commit--phone" />
+            <path d={`M${P_NODE_X[3]} 421 V376`} className="d-dash d-dash--acc" markerEnd="url(#yod-pb)" />
+
+            {!touched && (
+              <g className="ghost" aria-hidden="true">
+                <circle cx="282" cy="189" r="10" className="ghost__ring" />
+                <path className="ghost__arrow" transform="translate(282 189) scale(1.25)"
+                  d="M0 0 L0 16 L4.5 12 L7.5 19 L10.5 17.8 L7.6 10.9 L13 10.9 Z" />
+              </g>
+            )}
+          </svg>
         </div>
         <figcaption className="caption">
           Production stack and CI · <span className="caption__hint">click any box or stage</span>
@@ -186,7 +249,7 @@ export default function YodditExplorer() {
             <div className="explore__code frame" key={`${sel}-code`}>
               <div className="frame__bar">
                 <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
-                {p.shot ? (
+                {hasShot ? (
                   <span className="tabs" role="tablist" aria-label="Show">
                     <button type="button" role="tab" aria-selected={view === 'code'} onClick={() => setView('code')}>{p.file}</button>
                     <button type="button" role="tab" aria-selected={view === 'shot'} onClick={() => setView('shot')}>screenshot</button>
@@ -195,9 +258,9 @@ export default function YodditExplorer() {
                   <span>{p.file}</span>
                 )}
               </div>
-              {view === 'shot' && p.shot ? <Shot shot={p.shot} /> : <Code code={p.code} />}
+              {view === 'shot' && hasShot ? <Shot shot={p.shot} /> : <Code code={p.code} />}
             </div>
-            <p className="caption">Snippets are simplified excerpts.</p>
+            <p className="caption">Real excerpts from the repo, trimmed for length.</p>
           </>
         )}
       </div>

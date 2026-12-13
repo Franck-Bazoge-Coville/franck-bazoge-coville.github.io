@@ -11,7 +11,7 @@ export default function Cyedin() {
       role="full-stack developer"
       did={[
         <>Built <strong>all five role dashboards</strong> end to end (Laravel + React/Inertia).</>,
-        <><strong>Bulk CSV/XLSX import</strong>: admins onboard [N] users in one upload.</>,
+        <><strong>Bulk CSV/XLSX import</strong>: admins upload a file, check a preview, then create every account at once.</>,
         <>Led the UX; responsive down to phone width.</>,
       ]}
       stack={['Laravel 12', 'React 19', 'Inertia.js', 'Tailwind', 'PostgreSQL']}
