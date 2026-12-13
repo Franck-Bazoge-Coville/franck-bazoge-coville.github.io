@@ -1,5 +1,3 @@
-import Project, { Frame } from './Project';
-
 // measured accuracy vs share of variance kept (from the project report)
 const DATA = [
   [0.8, 85.3],
@@ -13,7 +11,8 @@ const X = (v) => PAD.l + ((v - 0.78) / (1.0 - 0.78)) * (W - PAD.l - PAD.r);
 const Y = (a) => H - PAD.b - ((a - 80) / (96 - 80)) * (H - PAD.t - PAD.b);
 const linePath = DATA.map(([v, a], i) => `${i ? 'L' : 'M'}${X(v).toFixed(1)} ${Y(a).toFixed(1)}`).join(' ');
 
-function Chart() {
+/** Accuracy vs. share of variance kept, measured on the test set (from the project report). */
+export default function Chart() {
   return (
     <div className="chart">
       <div className="chart__head">
@@ -35,33 +34,5 @@ function Chart() {
         {DATA.map(([v, a], i) => <circle key={v} className={`d-pt${i === DATA.length - 1 ? ' d-pt--acc' : ''}`} cx={X(v)} cy={Y(a)} r={i === DATA.length - 1 ? 5 : 4} />)}
       </svg>
     </div>
-  );
-}
-
-export default function FaceRec() {
-  return (
-    <Project
-      id="facerec"
-      meta={['2026', 'CY Tech', 'Team of 5']}
-      title="Eigenfaces: facial recognition"
-      summary="A desktop app that recognises a face from a photo with eigenfaces (PCA), and rejects unknown faces."
-      role="interface, recognition core"
-      did={[
-        <>Tuned the <strong>recognition core</strong>: measured accuracy against the share of variance kept, from 85.3% at 80% to <strong>94.1%</strong> at 98%.</>,
-        <>Built the <strong>JavaFX interface</strong>.</>,
-        <>Wrote the tests and the measurements behind the curve.</>,
-      ]}
-      stack={['Java 21', 'JavaFX', 'PCA / eigenfaces', 'Linear algebra']}
-      figure={
-        <>
-          <Frame title="eigenfaces · pca">
-            <img src="/assets/facerec-app-crop.png" loading="lazy" width="896" height="560"
-              alt="The app's home screen: drop a photo to identify a face" />
-          </Frame>
-          <Chart />
-        </>
-      }
-      caption="App home screen (French UI), and accuracy measured on the test set"
-    />
   );
 }

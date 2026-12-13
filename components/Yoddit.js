@@ -1,5 +1,7 @@
-import { Meta, Role, Tags, Metrics } from './Project';
+import { Tags, Metrics } from './Project';
 import YodditExplorer from './YodditExplorer';
+import { Pill, Headline, More } from './Rhythm';
+import { SUMMARY } from '../lib/yoddit';
 
 /**
  * Featured project. Every number here is measured in the Yoddit repo:
@@ -7,18 +9,16 @@ import YodditExplorer from './YodditExplorer';
  * Load-test script by Henri; the analysis, the deploy fix and the resource sizing are mine.
  */
 const METRICS = [
-  { value: '0 / 3,111', label: 'failed requests while deploying to production under load (12 before the fix)' },
-  { value: <>2 → <span data-count="5">5</span></>, label: 'backend pods, autoscaled by KEDA in a spike: 0 of 5,484 failed' },
-  { value: '< 250 ms', label: 'p95 latency SLO, checked with k6 load tests' },
+  { value: '0 / 3,111', label: 'failed requests during a production deploy (12 before the fix)' },
+  { value: <>2 → <span data-count="5">5</span></>, label: 'pods autoscaled by KEDA: 0 of 5,484 failed' },
+  { value: '< 250 ms', label: 'p95 latency SLO, checked with k6' },
 ];
 
 function CaseStudy() {
   return (
-    <details className="case">
-      <summary>
-        <span><span className="label">Case study</span>{' '}Zero failed requests during deploys</span>
-        <span className="case__toggle">read</span>
-      </summary>
+    <details className="more case">
+      <summary><span>Read the case study</span><span className="more__chev" aria-hidden="true">→</span></summary>
+      <h4 className="case__title">Zero failed requests during deploys</h4>
       <dl className="case__body">
         <dt>Problem</dt>
         <dd>
@@ -54,27 +54,33 @@ function CaseStudy() {
   );
 }
 
+const STACK = ['GitLab CI', 'Kubernetes', 'Helm', 'Docker', 'Ansible', 'Grafana', 'Traefik', 'Flask', 'Angular', 'PostgreSQL', 'Valkey', 'MinIO'];
+
+/** Featured project: pill, headline, one sentence, the numbers and the diagram. The rest is one click deeper. */
 export default function Yoddit() {
   return (
-    <article className="card featured" id="yoddit" data-reveal aria-labelledby="yoddit-title">
-      <div className="featured__head">
-        <Meta items={['2026', 'University of Tartu', 'Team of 3', 'Featured']} />
-        <h3 className="h3 h3--lg" id="yoddit-title">Yoddit: a web app taken all the way to production</h3>
-        <p className="proj__summary">
-          A Reddit-style app on Kubernetes: every merge to <code>main</code> is linted, tested, scanned for secrets
-          and rolled out to staging. Production is one click away once staging passes.
-        </p>
-        <Role>CI/CD, monitoring, security</Role>
-      </div>
+    <article className="feature" id="yoddit" aria-labelledby="work-title">
+      <header className="block-head" data-reveal>
+        <Pill>Featured project</Pill>
+        <Headline id="work-title" a="Every merge deploys." b="Zero requests dropped." />
+        <p className="lead">A Reddit-style app on Kubernetes: linted, tested, scanned and rolled out to staging on every merge to <code>main</code>.</p>
+        <p className="meta">2026 · University of Tartu · Team of 3 · Role: CI/CD, monitoring, security</p>
+      </header>
 
-      <Metrics items={METRICS} source="k6 load tests on staging and production, December 2026" />
+      <div data-reveal><Metrics items={METRICS} /></div>
 
-      <YodditExplorer />
+      <div data-reveal><YodditExplorer /></div>
 
-      <CaseStudy />
-
-      <div className="featured__foot">
-        <Tags items={['GitLab CI', 'Kubernetes', 'Helm', 'Docker', 'Ansible', 'Grafana', 'Traefik', 'Flask', 'Angular', 'PostgreSQL', 'Valkey', 'MinIO']} />
+      <div className="toggles">
+        <More label="Details">
+          <div className="did">
+            <h4 className="label">What I did</h4>
+            <ul>{SUMMARY.map((it) => <li key={it.part}>{it.text}</li>)}</ul>
+          </div>
+          <p className="did__note">Production is one click away once staging passes. Numbers from k6 load tests on staging and production, December 2026.</p>
+          <Tags items={STACK} />
+        </More>
+        <CaseStudy />
       </div>
     </article>
   );

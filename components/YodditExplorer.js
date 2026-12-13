@@ -213,31 +213,24 @@ export default function YodditExplorer() {
             )}
           </svg>
         </div>
-        <figcaption className="caption">
-          Production stack and CI · <span className="caption__hint">click any box or stage</span>
-        </figcaption>
       </figure>
 
       <div className="explore" aria-live="polite">
         {!p ? (
           <div className="explore__text" key="summary">
-            <p className="meta">overview</p>
-            <h4 className="explore__title">What I did</h4>
-            <ul className="summary">
+            <p className="meta">explore</p>
+            <h4 className="explore__title">Pick a part to see my work and the real config.</h4>
+            <ul className="chips">
               {SUMMARY.map((it) => (
                 <li key={it.part}>
                   <button type="button" onClick={() => pick(it.part)}
                     onMouseEnter={() => setHover(it.part)} onMouseLeave={() => setHover(null)}
                     onFocus={() => setHover(it.part)} onBlur={() => setHover(null)}>
-                    <span>{it.text}</span><span className="summary__go" aria-hidden="true">→</span>
+                    {it.short}
                   </button>
                 </li>
               ))}
             </ul>
-            <p className="explore__hint">
-              <svg viewBox="0 0 14 20" aria-hidden="true"><path d="M0 0 L0 16 L4.5 12 L7.5 19 L10.5 17.8 L7.6 10.9 L13 10.9 Z" /></svg>
-              Click any box or stage in the diagram for details and config.
-            </p>
           </div>
         ) : (
           <>
@@ -269,7 +262,6 @@ export default function YodditExplorer() {
               </div>
               {view === 'shot' && hasShot ? <Shot shot={p.shot} /> : <Code code={p.code} />}
             </div>
-            <p className="caption">Real excerpts from the repo, trimmed for length.</p>
           </>
         )}
       </div>
