@@ -70,7 +70,7 @@ export default function PipelineRail() {
         </ol>
       </div>
       <p className="rail__status" aria-live="polite">
-        {passed ? <><span className="rail__ok">✓ passed</span><br />ready to ship</> : <>running · {cur + 1}/{STAGES.length}</>}
+        {passed ? <span className="rail__ok">✓ passed · ready to ship</span> : <>running · {cur + 1}/{STAGES.length}</>}
       </p>
     </nav>
   );

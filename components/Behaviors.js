@@ -12,7 +12,8 @@ import { useEffect } from 'react';
 export default function Behaviors() {
   useEffect(() => {
     // for the people who open the devtools
-    console.log('%cFrom commit to prod.', 'font: 600 18px system-ui, sans-serif; color: #4ADE80');
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    console.log('%cFrom commit to prod.', `font: 600 18px system-ui, sans-serif; color: ${accent}`);
     console.log('Looking under the hood? There is a flag hidden on this site, two steps away.\nHint: robots are bad at keeping secrets.');
 
     const cleanups = [];
@@ -44,7 +45,7 @@ export default function Behaviors() {
       (entries) => entries.forEach((e) => {
         if (e.isIntersecting) { e.target.classList.add('is-in'); reveal.unobserve(e.target); }
       }),
-      { rootMargin: '0px 0px -6% 0px' }
+      { threshold: 0.1 }
     );
     document.querySelectorAll('[data-reveal]').forEach((el) => reveal.observe(el));
 

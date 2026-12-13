@@ -17,11 +17,12 @@ const PROOF = [
 
 export default function Hero() {
   return (
+    <>
     <section className="hero" id="hero" aria-labelledby="hero-title">
       <div className="wrap hero__grid">
         <div className="hero__text">
           <p className="hero__eyebrow"><strong>{SITE.name}</strong> · DevSecOps engineering student</p>
-          <h1 className="hero__title" id="hero-title">From commit to prod.</h1>
+          <h1 className="hero__title" id="hero-title">From commit to <em>prod.</em></h1>
           <p className="hero__lede">I build web apps and secure the pipelines that ship them.</p>
           <p className="hero__sub">
             Engineering student at CY Tech (France), on exchange at the University of Tartu (Estonia).
@@ -33,23 +34,27 @@ export default function Hero() {
           </p>
           <div className="actions">
             <a className="btn btn--primary" href={mailto}>Email me</a>
-            {SITE.cv && <a className="btn btn--ghost" href={SITE.cv} download>CV <span aria-hidden="true">↓</span></a>}
+            {SITE.cv && <a className="btn btn--ghost" href={SITE.cv} download>Download CV</a>}
             <a className="btn btn--ghost" href={SITE.github}><GitHubIcon />GitHub</a>
             <a className="btn btn--ghost" href={SITE.linkedin}><LinkedInIcon />LinkedIn</a>
           </div>
         </div>
 
         <Terminal />
-
-        <nav className="proof" aria-label="Proof, in numbers">
-          {PROOF.map((p) => (
-            <a key={p.value} href={p.href}>
-              <span className="proof__value">{p.value}</span>
-              <span className="proof__label">{p.label}</span>
-            </a>
-          ))}
-        </nav>
       </div>
     </section>
+
+    {/* numbers band: full width, right under the hero */}
+    <nav className="band" aria-label="Proof, in numbers">
+      <div className="wrap band__in">
+        {PROOF.map((p) => (
+          <a key={p.value} href={p.href}>
+            <span className="band__value">{p.value}</span>
+            <span className="band__label">{p.label}</span>
+          </a>
+        ))}
+      </div>
+    </nav>
+    </>
   );
 }

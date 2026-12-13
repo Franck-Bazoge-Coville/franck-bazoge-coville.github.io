@@ -9,7 +9,6 @@ import YodditExplorer from './YodditExplorer';
 const METRICS = [
   { value: '0 / 3,111', label: 'failed requests while deploying to production under load (12 before the fix)' },
   { value: <>2 → <span data-count="5">5</span></>, label: 'backend pods, autoscaled by KEDA in a spike: 0 of 5,484 failed' },
-  { value: <><span data-count="773">773</span> ms</>, label: 'to open a DB connection under load (7 ms in a fast request): the bottleneck, found in traces' },
   { value: '< 250 ms', label: 'p95 latency SLO, checked with k6 load tests' },
 ];
 

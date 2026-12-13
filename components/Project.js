@@ -1,7 +1,16 @@
 /** Shared building blocks: every project uses the same card style, so the content makes them different. */
 
 /** Mono, muted top line: "2026 · University of Tartu · Team of 5". */
-export const Meta = ({ items }) => <p className="meta">{items.filter(Boolean).join(' · ')}</p>;
+export const Meta = ({ items }) => {
+  const list = items.filter(Boolean);
+  const plain = list.filter((x) => x !== 'Featured');
+  return (
+    <p className="meta">
+      {plain.join(' · ')}
+      {list.includes('Featured') && <> · <span className="tag-acc">Featured</span></>}
+    </p>
+  );
+};
 
 /** Your part in a team project: a neutral pill (green is kept for actions and measured results). */
 export const Role = ({ children }) => <p className="role"><span>Role </span>{children}</p>;

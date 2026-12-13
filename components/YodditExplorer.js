@@ -108,6 +108,11 @@ export default function YodditExplorer() {
               <text x="486" y="224" className="d-t">Grafana</text>
               <text x="486" y="246" className="d-s">alerts</text>
               <text x="486" y="266" className="d-s d-s--acc">deploy markers</text>
+              {/* a tiny graph with two deploys marked as thin orange lines */}
+              <g aria-hidden="true">
+                <polyline points="566,230 576,222 586,226 596,212 606,217 614,214" className="d-spark" />
+                <path d="M581 206 V236 M601 206 V236" className="d-marker" />
+              </g>
             </g>
 
             {/* pipeline */}
@@ -177,6 +182,10 @@ export default function YodditExplorer() {
               <text x="24" y="352" className="d-t">Grafana</text>
               <text x="112" y="352" className="d-s">alerts ·</text>
               <text x="180" y="352" className="d-s d-s--acc">deploy markers</text>
+              <g aria-hidden="true">
+                <polyline points="294,356 304,348 314,352 324,338 334,343 342,340" className="d-spark" />
+                <path d="M309 332 V362 M329 332 V362" className="d-marker" />
+              </g>
             </g>
 
             <text x="8" y="400" className="d-l">gitlab ci · every merge to main</text>

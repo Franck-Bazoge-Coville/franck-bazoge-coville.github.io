@@ -6,10 +6,10 @@ import { SITE } from '../lib/site';
 export default function CopyEmail() {
   const [done, setDone] = useState(false);
   const copy = () =>
-    navigator.clipboard?.writeText(SITE.email).then(() => { setDone(true); setTimeout(() => setDone(false), 1600); });
+    navigator.clipboard?.writeText(SITE.email).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); });
   return (
     <button type="button" className="copy" onClick={copy} data-done={done || undefined} aria-live="polite">
-      {done ? 'copied ✓' : 'copy'}
+      {done ? 'copied' : 'copy'}
     </button>
   );
 }

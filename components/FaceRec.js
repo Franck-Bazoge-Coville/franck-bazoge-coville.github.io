@@ -31,8 +31,8 @@ function Chart() {
         {DATA.map(([v]) => (
           <text key={v} className="d-s" x={X(v)} y={H - PAD.b + 22} textAnchor="middle">{Math.round(v * 100)}%</text>
         ))}
-        <path className="d-line d-line--acc" d={linePath} />
-        {DATA.map(([v, a]) => <circle key={v} className="d-pt" cx={X(v)} cy={Y(a)} r="4" />)}
+        <path className="d-line d-line--ink" d={linePath} />
+        {DATA.map(([v, a], i) => <circle key={v} className={`d-pt${i === DATA.length - 1 ? ' d-pt--acc' : ''}`} cx={X(v)} cy={Y(a)} r={i === DATA.length - 1 ? 5 : 4} />)}
       </svg>
     </div>
   );
