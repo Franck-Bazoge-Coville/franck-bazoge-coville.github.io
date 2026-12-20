@@ -2,6 +2,7 @@ import Header from '../components/Header';
 import Hero from '../components/Hero';
 import Yoddit from '../components/Yoddit';
 import OtherProjects from '../components/OtherProjects';
+import Index from '../components/Index';
 import Lab from '../components/Lab';
 import About from '../components/About';
 import Contact from '../components/Contact';
@@ -12,10 +13,11 @@ export default function Page() {
       <Header />
       <main id="main" tabIndex={-1}>
         <Hero />
-        <div id="work">
+        <section id="work" aria-labelledby="work-title">
+          <Index n="01" id="work-title">Selected Work</Index>
           <Yoddit />
           <OtherProjects />
-        </div>
+        </section>
         <Lab />
         <About />
         <Contact />
