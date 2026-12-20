@@ -18,7 +18,7 @@ export default function Hero() {
       <div className="wrap hero__body">
         <h1 id="hero-title"><span>Architecting</span> <span>quiet reliability.</span></h1>
         <p className="hero__text">
-          French engineering student at CY Tech, on exchange in Estonia. Open for a DevSecOps internship · June 2027.
+          French engineering student at CY Tech, on exchange in Estonia. Open for a <strong className="key">DevSecOps internship · June 2027</strong>.
         </p>
         <div className="actions">
           <a className="btn btn--primary" href="#work">Explore Work <Arrow /></a>

@@ -7,7 +7,7 @@ export default function OtherProjects() {
       <article id="cyedin" className="project" aria-labelledby="cyedin-title">
         <ProjectHead id="cyedin-title" title="CYedin" role="Full-stack" year="2026" stack="Laravel, React, Inertia, PostgreSQL">
           An internship platform where students, companies, tutors, juries and admins each get their own dashboard. Three
-          of us made it, and I built all five dashboards.
+          of us made it, and I built <strong className="key">all five dashboards</strong>.
         </ProjectHead>
         <div className="evidence">
           <p className="links">
@@ -26,7 +26,7 @@ export default function OtherProjects() {
             the interface and tuned the recognition.
           </ProjectHead>
           <dl className="stats">
-            <div><dt>Accuracy on the test set</dt><dd>85.3% <span aria-hidden="true">→</span><span className="sr">to</span> 94.1%</dd></div>
+            <div><dt>Accuracy on the test set</dt><dd>85.3% <span aria-hidden="true">→</span><span className="sr">to</span> <strong className="key">94.1%</strong></dd></div>
             <div><dt>Desktop app</dt><dd>Java/JavaFX</dd></div>
           </dl>
         </article>
@@ -41,7 +41,7 @@ export default function OtherProjects() {
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
             <ul aria-label="Documents out"><li>Attendance sheets</li><li>Level groups</li><li>Dated history</li></ul>
           </div>
-          <p>Handed over with the guide I wrote, so the volunteers run it without us.</p>
+          <p>Handed over with the guide I wrote, so the volunteers <strong className="key">run it without us</strong>.</p>
         </article>
       </div>
     </div>

@@ -1,6 +1,6 @@
 /* ============================================================
    A pine forest before sunrise: pine-black surfaces, ivory text, one brushed gold.
-   Gold marks the main action and the selected part. Sage marks what works.
+   Gold marks the main action, the selected part and, in text, the one thing to remember per block (.key). Sage marks what works.
    Terracotta means a lost request and is used for nothing else.
    Newsreader for headings, Inter for reading, Plex Mono for code. Everything on a 4px grid.
    ============================================================ */
@@ -51,6 +51,7 @@ h2 { font-size: clamp(36px, 4.2vw, 60px); line-height: 1.06; letter-spacing: -0.
 h3 { font-size: 28px; line-height: 36px; letter-spacing: -0.01em; }
 h4 { font-size: 19px; line-height: 28px; }
 p, dd { text-wrap: pretty; }
+.key { color: var(--gold); }
 .big { font-size: clamp(20px, 1.75vw, 24px); line-height: 1.45; letter-spacing: -0.01em; }
 
 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }

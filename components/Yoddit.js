@@ -13,7 +13,7 @@ export default function Yoddit() {
       <div className="wrap project">
         <ProjectHead id="yoddit-title" title="Yoddit" role="CI/CD, monitoring and security" year="2026" stack="Kubernetes, GitLab CI, Helm, Grafana">
           A Reddit-style app that three of us built and run on Kubernetes in Tartu. My fix took failed requests during a
-          deploy from 12&nbsp;of&nbsp;3,146 to 0&nbsp;of&nbsp;3,111.
+          deploy from 12&nbsp;of&nbsp;3,146 to <strong className="key">0&nbsp;of&nbsp;3,111</strong>.
         </ProjectHead>
         <div className="incident">
           <div className="incident__text">
