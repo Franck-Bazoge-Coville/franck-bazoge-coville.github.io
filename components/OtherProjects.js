@@ -1,201 +1,46 @@
-'use client';
-import { useEffect, useRef, useState } from 'react';
-import { Frame, Tags, Links } from './Project';
-import { Pill, Headline, More } from './Rhythm';
-import DemoVideo from './DemoVideo';
-import Chart from './FaceRec';
-import Diagram from './Samedis';
-
-/**
- * Other projects, one per screen. Desktop: the text scrolls on the left while a sticky "screen" on the
- * right cross-fades to the active project's visual. Below 1024px: each visual sits inline under its project.
- * Both versions are in the HTML; CSS shows one, so there is no flash on load.
- */
-const PROJECTS = [
-  {
-    id: 'cyedin',
-    meta: '2026 · CY Tech · Team of 3 · Full-stack',
-    a: 'Five roles.', b: 'One platform.',
-    sentence: 'Students, companies, tutors, juries and admins each get their own dashboard, from internship offer to jury.',
-    fact: <>Built <strong>all five role dashboards</strong> end to end.</>,
-    did: [
-      <>Built <strong>all five role dashboards</strong> end to end (Laravel + React/Inertia).</>,
-      <><strong>Bulk CSV/XLSX import</strong>: admins upload a file, check a preview, then create every account at once.</>,
-      <>Led the UX; responsive down to phone width.</>,
-    ],
-    stack: ['Laravel 12', 'React 19', 'Inertia.js', 'Tailwind', 'PostgreSQL'],
-    links: [{ label: 'Source', href: 'https://github.com/Franck-Bazoge-Coville/CYedin' }],
-    screens: [
-      { key: 'cyedin', title: 'cyedin · demo · mock data', kind: 'video' },
-    ],
-  },
-  {
-    id: 'facerec',
-    meta: '2026 · CY Tech · Team of 5 · Interface + recognition core',
-    a: 'Faces, recognised.', b: '94.1% on the test set.',
-    sentence: "A Java desktop app that identifies faces with PCA and rejects the ones it doesn't know.",
-    fact: <>Tuned the recognition core from <strong>85.3% to 94.1%</strong>.</>,
-    did: [
-      <>Tuned the <strong>recognition core</strong>: measured accuracy against the share of variance kept, from 85.3% at 80% to <strong>94.1%</strong> at 98%.</>,
-      <>Built the <strong>JavaFX interface</strong>.</>,
-      <>Wrote the tests and the measurements behind the curve.</>,
-    ],
-    stack: ['Java 21', 'JavaFX', 'PCA / eigenfaces', 'Linear algebra'],
-    screens: [
-      { key: 'facerec-app', title: 'eigenfaces · app', kind: 'img' },
-      { key: 'facerec-chart', title: 'eigenfaces · accuracy', kind: 'chart' },
-    ],
-  },
-  {
-    id: 'samedis',
-    meta: '2025 · CY Tech · Team of 4 · Real client',
-    a: 'A Saturday chore,', b: 'automated.',
-    sentence: 'Spreadsheets in, attendance sheets and ski groups out, for a volunteer-run ski association.',
-    fact: <>Wrote the <strong>user docs</strong>, so volunteers run it without us.</>,
-    did: [
-      <>Wrote the <strong>help page and user docs</strong>, so volunteers can run it without us.</>,
-      <>Built the <strong>interface</strong> (login, upload, history) in the association&apos;s brand.</>,
-      <>Fixed the session and logout flow.</>,
-    ],
-    stack: ['PHP', 'JavaScript', 'CSS', 'CSV processing'],
-    screens: [
-      { key: 'samedis', title: 'samedis neige · workflow', kind: 'diagram' },
-    ],
-  },
-];
-const SCREENS = PROJECTS.flatMap((p) => p.screens);
-
-/** One visual. `where` keeps ids unique, since each visual exists in the sticky screen and inline. */
-function Visual({ s, where, active = true }) {
-  if (s.kind === 'video') return <DemoVideo src="/assets/cyedin-demo.mp4" label="Walkthrough of the CYedin platform (mock data)" active={active} />;
-  if (s.kind === 'img') return <img src="/assets/facerec-app-crop.png" loading="lazy" width="896" height="560" alt="The Eigenfaces app's home screen: drop a photo to identify a face" />;
-  if (s.kind === 'chart') return <Chart />;
-  return <Diagram p={`sn-${where}`} />;
-}
-
-/** Inline version (under 1024px): a frame for media, a dark box for drawings. */
-function Inline({ s }) {
-  const media = s.kind === 'video' || s.kind === 'img';
-  return (
-    <figure className="op__inline">
-      {media ? <Frame title={s.title}><Visual s={s} where="inline" /></Frame> : <div className="figbox"><Visual s={s} where="inline" /></div>}
-    </figure>
-  );
-}
-
+/** Three projects, each laid out for what it has to show: a screen, a result, a set of files. */
 export default function OtherProjects() {
-  const [active, setActive] = useState(SCREENS[0].key);
-
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return;
-    // a project (or half of one) is active while it crosses the middle 10% of the viewport
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.dataset.step); }),
-      { rootMargin: '-45% 0px -45% 0px' }
-    );
-    document.querySelectorAll('.op__step').forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, []);
-
-  // the screen follows the scroll with a little lag, so it feels carried along (CSS sticky is the fallback)
-  const grid = useRef(null);
-  const screen = useRef(null);
-  useEffect(() => {
-    const col = grid.current, el = screen.current;
-    if (!col || !el) return;
-    const wide = window.matchMedia('(min-width: 1024px)');
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let shown = null, raf = 0, last = 0;
-
-    const goal = () => {
-      const top = col.getBoundingClientRect().top + window.scrollY;
-      const sh = el.offsetHeight, vh = window.innerHeight;
-      const want = window.scrollY + Math.max(84, (vh - sh) / 2); // centred on screen, below the header
-      return Math.min(Math.max(0, want - top), Math.max(0, col.offsetHeight - sh));
-    };
-    const frame = (now) => {
-      raf = 0;
-      if (!wide.matches) { el.style.transform = ''; shown = null; last = 0; return; }
-      const g = goal();
-      const dt = last ? Math.min(64, now - last) : 16;
-      last = now;
-      if (shown === null || still.matches) shown = g;
-      else { shown += (g - shown) * (1 - Math.exp(-dt / 200)); if (Math.abs(g - shown) < 0.3) shown = g; }
-      el.style.transform = `translate3d(0, ${shown.toFixed(1)}px, 0)`;
-      if (shown !== g) raf = requestAnimationFrame(frame); else last = 0;
-    };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
-
-    el.classList.add('is-follow'); // switches the CSS sticky off: JS moves it now
-    const ro = new ResizeObserver(kick);
-    ro.observe(col);
-    kick();
-    window.addEventListener('scroll', kick, { passive: true });
-    window.addEventListener('resize', kick);
-    wide.addEventListener('change', kick);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      el.classList.remove('is-follow');
-      el.style.transform = '';
-      window.removeEventListener('scroll', kick);
-      window.removeEventListener('resize', kick);
-      wide.removeEventListener('change', kick);
-    };
-  }, []);
-
-  const cur = SCREENS.find((s) => s.key === active) || SCREENS[0];
-
   return (
-    <div className="others">
-      <header className="block-head" data-reveal>
-        <Pill>Other projects</Pill>
-      </header>
-      <div className="op" ref={grid}>
-        <div className="op__list">
-          {PROJECTS.map((p) => (
-            <article key={p.id} className="op__item" id={p.id} aria-labelledby={`${p.id}-title`}>
-              {p.screens.map((s, i) => (
-                <span key={s.key} className="op__step" data-step={s.key} aria-hidden="true"
-                  style={{ top: `${(i / p.screens.length) * 100}%`, height: `${100 / p.screens.length}%` }} />
-              ))}
-              <div className="op__text" data-reveal>
-                <p className="meta">{p.meta}</p>
-                <Headline as="h3" id={`${p.id}-title`} className="hl--sm" a={p.a} b={p.b} />
-                <p className="lead">{p.sentence}</p>
-                <p className="fact">{p.fact}</p>
-                <More>
-                  <div className="did">
-                    <h4 className="label">What I did</h4>
-                    <ul>{p.did.map((d, i) => <li key={i}>{d}</li>)}</ul>
-                  </div>
-                  <Tags items={p.stack} />
-                  {p.links && <Links items={p.links} />}
-                </More>
-              </div>
-              {/* shown below 1024px only (CSS); a hidden video never plays */}
-              {p.screens.map((s) => <Inline key={s.key} s={s} />)}
-            </article>
-          ))}
+    <div className="wrap others">
+      <article id="cyedin" className="cyedin" aria-labelledby="cyedin-title">
+        <div className="cyedin__text">
+          <h2 id="cyedin-title">CYedin</h2>
+          <div>
+            <p className="big">
+              An internship platform where students, companies, tutors, juries and admins each get their own dashboard.
+              Three of us made it in 2026, and I built all five dashboards.
+            </p>
+            <p className="links">
+              <a href="https://github.com/Franck-Bazoge-Coville/CYedin">Read the code</a>
+              <a href="/assets/cyedin-demo.mp4">Watch the demo</a>
+            </p>
+          </div>
         </div>
+        <img src="/assets/cyedin-dashboard.webp" width="1112" height="540" loading="lazy"
+          alt="The CYedin company dashboard, in French: counts of offers and applications, two pending applications to accept or refuse, and recent notifications" />
+      </article>
 
-        {/* shown from 1024px only (CSS) */}
-        {(
-          <figure className="op__screen" ref={screen} aria-label="Project visuals">
-            <div className="frame">
-              <div className="frame__bar" aria-hidden="true"><i /><i /><i /><span key={cur.key} className="op__title">{cur.title}</span></div>
-              <div className="op__layers">
-                {SCREENS.map((s) => (
-                  <div key={s.key} className={`op__layer op__layer--${s.kind}${s.key === active ? ' is-on' : ''}`} aria-hidden={s.key !== active}>
-                    <Visual s={s} where="screen" active={s.key === active} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </figure>
-        )}
+      <div className="pair">
+        <article id="facerec" aria-labelledby="facerec-title">
+          <h2 id="facerec-title">Eigenfaces</h2>
+          <p className="big">
+            A Java app that recognises faces, and says so when it doesn&apos;t know one. In our 2026 team of five, I
+            built the interface and tuned the recognition from 85.3% to 94.1% accuracy on the test set.
+          </p>
+        </article>
+        <article id="samedis" className="samedis" aria-labelledby="samedis-title">
+          <h2 id="samedis-title">Samedis Neige</h2>
+          <p>
+            A ski association run by volunteers needed its spreadsheets turned into attendance sheets and ski groups.
+            Four of us built the app in 2025. I made the interface and wrote the guide, so they can run it without us.
+          </p>
+          <div className="files">
+            <ul aria-label="Files in"><li>members.csv</li><li>instructors.csv</li><li>trip export.csv</li></ul>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+            <ul aria-label="Documents out"><li>Attendance sheets</li><li>Level groups</li><li>Dated history</li></ul>
+          </div>
+        </article>
       </div>
-      <p className="also">Also built: a crowd evacuation simulator (Python, social-force model, 2025).</p>
     </div>
   );
 }

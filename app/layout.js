@@ -1,11 +1,11 @@
 import './globals.css';
-import { Geist, JetBrains_Mono, Bricolage_Grotesque } from 'next/font/google';
+import { IBM_Plex_Mono, Inter, Newsreader } from 'next/font/google';
 import { SITE } from '../lib/site';
 
-// Three families: Bricolage Grotesque for headings, Geist for reading, JetBrains Mono for labels, numbers and screens.
-const sans = Geist({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-sans' });
-const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-mono' });
-const display = Bricolage_Grotesque({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--font-display' });
+// Newsreader for headings, Inter for reading, Plex Mono for code, file names and coordinates.
+const serif = Newsreader({ subsets: ['latin'], axes: ['opsz'], variable: '--font-serif' });
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono', preload: false });
 
 export const metadata = {
   title: `${SITE.name} · DevSecOps, CI/CD, web security`,
@@ -13,15 +13,11 @@ export const metadata = {
     'I build web apps and secure the pipelines that ship them. Engineering student at CY Tech, on exchange at the University of Tartu. Open to internships from June 2027.',
 };
 
-export const viewport = { themeColor: '#0072CE', colorScheme: 'light' };
+export const viewport = { themeColor: '#0B120F', colorScheme: 'dark' };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${display.variable}`} suppressHydrationWarning>
-      <head>
-        {/* lets CSS hide reveal targets only when JS will show them again */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
-      </head>
+    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

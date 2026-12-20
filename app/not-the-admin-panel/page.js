@@ -5,12 +5,12 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-// The little CTF: console / terminal hint → robots.txt → here → forge the role cookie.
+// The little CTF: security.txt or robots.txt → here → forge the role cookie.
 export default function NotTheAdminPanel() {
   return (
     <main className="ctf">
       <figure className="term ctf__term">
-        <div className="frame__bar" aria-hidden="true"><i /><i /><i /><span>/not-the-admin-panel/</span></div>
+        <div className="frame__bar" aria-hidden="true">/not-the-admin-panel/</div>
         <div className="term__body ctf__body">
           <div><span className="term__prompt">$</span> curl -I {'https://franck-bazoge-coville.github.io/not-the-admin-panel/'}</div>
           <AdminGate />

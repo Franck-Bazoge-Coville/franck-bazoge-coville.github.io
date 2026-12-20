@@ -2,14 +2,23 @@
 import { useState } from 'react';
 import { SITE } from '../lib/site';
 
+const LABEL = { idle: 'Copy', done: 'Copied', failed: 'Select the address to copy it' };
+
 /** Copies the email address: easier than a mailto on a phone or a machine without a mail app. */
 export default function CopyEmail() {
-  const [done, setDone] = useState(false);
-  const copy = () =>
-    navigator.clipboard?.writeText(SITE.email).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); });
+  const [state, setState] = useState('idle');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(SITE.email);
+      setState('done');
+    } catch {
+      setState('failed');
+    }
+    setTimeout(() => setState('idle'), 2500);
+  };
   return (
-    <button type="button" className="copy" onClick={copy} data-done={done || undefined} aria-live="polite">
-      {done ? 'copied' : 'copy'}
+    <button type="button" className="copy" onClick={copy} aria-live="polite" aria-label={state === 'idle' ? 'Copy email address' : undefined}>
+      {LABEL[state]}
     </button>
   );
 }
