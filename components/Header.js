@@ -10,6 +10,7 @@ export default function Header() {
           <a href="#work">Projects</a>
           <a href="#about">About</a>
           <a href="#contact">Contact</a>
+          {SITE.cv && <a href={SITE.cv}>CV</a>}
         </nav>
       </div>
     </header>

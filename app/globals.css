@@ -192,6 +192,8 @@ main:focus { outline: none; }
 .evidence { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 80px; margin-top: 48px; align-items: start; }
 .evidence img { width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 .evidence .links { margin: 0; }
+.evidence__text { display: grid; gap: 12px; }
+.evidence--wide { margin-top: 0; margin-bottom: 0; padding-top: 72px; padding-bottom: 80px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 80px; }
 .pair .phead { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .pair .big { font-size: 20px; }
@@ -310,7 +312,7 @@ main:focus { outline: none; }
   .hero__body { margin-bottom: 0; }
   .phead { gap: 20px; }
   .incident { margin-top: 40px; }
-  .evidence { margin-top: 32px; }
+  .evidence:not(.evidence--wide) { margin-top: 32px; }
   .labs li, .labs li + li { padding: 28px 0; border-left: 0; }
   .labs li + li { border-top: 1px solid var(--line); }
   .contact__grid { gap: 56px; }

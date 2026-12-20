@@ -34,6 +34,18 @@ export default function Yoddit() {
         </div>
       </div>
       <Requests />
+      {/* Spike test, production, 9 December 2026: phase4-capacity.md, section 4. The blue band is the scale-up, not a deploy. */}
+      <div className="wrap evidence evidence--wide">
+        <div className="evidence__text">
+          <p>
+            I built the Grafana dashboard that watches it all. Here it is in production during a load spike: the
+            backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.
+          </p>
+          <p className="links"><a href="/assets/yoddit-grafana.png">Open the full dashboard</a></p>
+        </div>
+        <img src="/assets/yoddit-dashboard.webp" width="1028" height="544" loading="lazy"
+          alt="Grafana panels for Yoddit in production: requests rising to about 40 per second with no server errors, response times under the 250 ms threshold, database and backend up, and a table showing 5 of 5 backend pods ready" />
+      </div>
       <YodditExplorer />
     </article>
   );
