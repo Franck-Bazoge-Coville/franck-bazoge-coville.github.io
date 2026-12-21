@@ -1,8 +1,9 @@
-/** Opening screen: one forest photo behind one sentence, with the three areas of work along the bottom edge. */
+/** Opening screen: one forest photo behind one sentence, with the three areas of work below it.
+ * The photo runs on past the fold, so Selected Work starts inside the forest. */
 const PILLARS = [
-  ['01', 'Kubernetes', '#kubernetes'],
-  ['02', 'CI/CD', '#ci-cd'],
-  ['03', 'Security', '#lab'],
+  ['Kubernetes', '#kubernetes'],
+  ['CI/CD', '#ci-cd'],
+  ['Security', '#lab'],
 ];
 const Arrow = () => <span aria-hidden="true">→</span>;
 
@@ -29,8 +30,8 @@ export default function Hero() {
       <div className="wrap hero__foot">
         <p className="hero__place">Now in Tartu, Estonia · 58.3780° N</p>
         <nav className="strip" aria-label="Areas of work">
-          {PILLARS.map(([n, name, href]) => (
-            <a key={n} href={href}><span className="strip__n">{n} /</span> {name}</a>
+          {PILLARS.map(([name, href]) => (
+            <a key={href} href={href}>{name}</a>
           ))}
         </nav>
       </div>

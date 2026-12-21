@@ -13,8 +13,8 @@ export default function Page() {
       <Header />
       <main id="main" tabIndex={-1}>
         <Hero />
-        <section id="work" aria-labelledby="work-title">
-          <Index n="01" id="work-title">Selected Work</Index>
+        <section className="work" id="work" aria-labelledby="work-title">
+          <Index id="work-title">Selected work</Index>
           <Yoddit />
           <OtherProjects />
         </section>

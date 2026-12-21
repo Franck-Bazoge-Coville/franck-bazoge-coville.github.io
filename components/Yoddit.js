@@ -10,11 +10,14 @@ import YodditExplorer from './YodditExplorer';
 export default function Yoddit() {
   return (
     <article id="yoddit" aria-labelledby="yoddit-title">
-      <div className="wrap project">
+      <div className="wrap project project--lead">
         <ProjectHead id="yoddit-title" title="Yoddit" role="CI/CD, monitoring and security" year="2026" stack="Kubernetes, GitLab CI, Helm, Grafana">
           A Reddit-style app that three of us built and run on Kubernetes in Tartu. My fix took failed requests during a
           deploy from 12&nbsp;of&nbsp;3,146 to <strong className="key">0&nbsp;of&nbsp;3,111</strong>.
         </ProjectHead>
+      </div>
+      <Requests />
+      <div className="wrap">
         <div className="incident">
           <div className="incident__text">
             <p>
@@ -33,7 +36,6 @@ export default function Yoddit() {
           <Race />
         </div>
       </div>
-      <Requests />
       {/* Spike test, production, 9 December 2026: phase4-capacity.md, section 4. The blue band is the scale-up, not a deploy. */}
       <div className="wrap evidence evidence--wide">
         <div className="evidence__text">

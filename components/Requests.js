@@ -1,26 +1,28 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { plantForest, seeded } from '../lib/forest';
 import { RUNS } from '../lib/requests';
 
 const SWEEP = 1500; // ms
 const ease = (t) => 1 - (1 - t) ** 2.2;
 
-/** Where the failed requests sit: spread over the field with a fixed seed, so every visit looks the same. */
-function failedCells(cols, rows, count) {
-  let seed = 7;
-  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const gap = Math.sqrt((cols * rows) / count) * 0.62;
+/** Which requests failed: spread over the trees in front, where they are easy to see. */
+function failedCells(cells, w, h, count) {
+  const rand = seeded(7);
+  const near = cells.filter((c) => c.near).length;
   const picked = [];
-  for (let tries = 0; picked.length < count && tries < 5000; tries++) {
-    const c = 2 + Math.floor(rand() * (cols - 4));
-    const r = 2 + Math.floor(rand() * (rows - 5)); // never in the last, shorter row
-    if (picked.every((p) => Math.hypot(p.c - c, p.r - r) > gap * (tries > 2000 ? 0.5 : 1))) picked.push({ c, r });
+  for (let tries = 0; picked.length < count && tries < 9000; tries++) {
+    const i = Math.floor(rand() * near);
+    const gap = (w / count) * (tries > 6000 ? 0 : tries > 3000 ? 0.4 : 0.75);
+    const { x, y } = cells[i];
+    if (x < 16 || x > w - 16 || y > h - 24) continue; // never cut by the edge
+    if (!picked.includes(i) && picked.every((k) => Math.hypot(cells[k].x - cells[i].x, cells[k].y - cells[i].y) > gap)) picked.push(i);
   }
-  return new Set(picked.map((p) => p.r * cols + p.c));
+  return new Set(picked);
 }
 
 /**
- * One dot per request of the deploy test, shown after the fix first. Dots fill from the bottom up and shrink towards the text.
+ * One dot per request of the deploy test, shown after the fix first. Together they make the forest from the opening photo.
  * Terracotta means a lost request, and it is used for nothing else on the site.
  */
 export default function Requests() {
@@ -34,46 +36,39 @@ export default function Requests() {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     const css = getComputedStyle(el);
     const ivory = css.getPropertyValue('--dot');
+    const mist = css.getPropertyValue('--mist');
     const red = css.getPropertyValue('--failed');
     let grid, raf = 0, from = null, to = 'after';
 
     const measure = () => {
       const w = el.clientWidth, h = el.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
       el.width = w * dpr; el.height = h * dpr;
-      const n = RUNS.before.total;
-      // the largest cell that still fits every request
-      let cell = Math.sqrt((w * h) / n);
-      while (Math.floor(w / cell) * Math.floor(h / cell) < n) cell *= 0.995;
-      const cols = Math.floor(w / cell), rows = Math.ceil(n / cols);
-      grid = { w, h, dpr, cell, cols, rows, left: (w - cols * cell) / 2, failed: failedCells(cols, rows, RUNS.before.failed) };
-    };
-
-    const look = (state, i) => {
-      if (!state || i >= RUNS[state].total) return 0; // no request here
-      return state === 'before' && grid.failed.has(i) ? 2 : 1;
+      const { cell, cells } = plantForest(w, h, RUNS.before.total);
+      grid = { w, h, dpr, cell, cells, failed: failedCells(cells, w, h, RUNS.before.failed) };
     };
 
     const draw = (p) => {
-      const { w, h, dpr, cell, cols, rows, left } = grid;
+      const { w, h, dpr, cell, cells, failed } = grid;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const front = p * (cols + 10) - 5;
-      const layers = [new Path2D(), new Path2D()];
-      for (let i = 0; i < RUNS.before.total; i++) {
-        const c = i % cols, d = c - front;
-        const kind = look(d < 0 ? to : from, i);
-        if (!kind) continue;
-        const swell = p < 1 ? Math.exp(-(d * d) / 10) : 0; // dots grow as the sweep passes
-        const row = Math.floor(i / cols); // 0 is the bottom row
-        const size = 0.4 - 0.28 * (row / (rows - 1));
-        const r = cell * (kind === 2 ? 0.46 : size + (0.46 - size) * swell);
-        const x = left + (c + 0.5) * cell, y = h - (row + 0.6) * cell;
-        const path = layers[kind - 1];
+      const reach = cell * 5;
+      const front = p * (w + reach * 2) - reach;
+      const layers = [new Path2D(), new Path2D(), new Path2D()]; // mist, near, failed
+      cells.forEach(({ x, y, near }, i) => {
+        const d = x - front;
+        const state = d < 0 ? to : from;
+        if (!state || i >= RUNS[state].total) return; // no request here
+        const lost = state === 'before' && failed.has(i);
+        const swell = p < 1 ? Math.exp(-((d / cell) ** 2) / 10) : 0; // dots grow as the sweep passes, like wind
+        const size = near ? 0.36 : 0.2;
+        const r = lost ? Math.max(cell * 0.62, 4.5) : cell * (size + (0.46 - size) * swell);
+        const path = layers[lost ? 2 : near];
         path.moveTo(x + r, y);
         path.arc(x, y, r, 0, Math.PI * 2);
-      }
-      ctx.fillStyle = ivory; ctx.fill(layers[0]);
-      ctx.fillStyle = red; ctx.fill(layers[1]);
+      });
+      ctx.fillStyle = mist; ctx.fill(layers[0]);
+      ctx.fillStyle = ivory; ctx.fill(layers[1]);
+      ctx.fillStyle = red; ctx.fill(layers[2]);
     };
 
     play.current = (next) => {
