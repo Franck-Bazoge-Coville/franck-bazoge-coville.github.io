@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>403 · Not the admin panel</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: Saira; src: url(/saira.woff2) format('woff2'); font-weight: 100 900; font-stretch: 50% 125%; }
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: start; gap: 20px; padding: 24px; box-sizing: border-box; color: #EEF3F1; background: #0D171E; font: 400 16px/26px ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace; }
+main { width: min(720px, 100vw - 48px); box-sizing: border-box; padding: 28px 30px; background: #1B2C36; overflow-wrap: anywhere; }
+p { margin: 0 0 20px; } p:last-child { margin: 0; } .soft { color: #B4C3C4; } b { color: #F0BE55; }
+a { color: inherit; text-underline-offset: 5px; } a:hover { color: #F0BE55; } :focus-visible { outline: 2px solid #F0BE55; outline-offset: 3px; }
+button { min-height: 44px; padding: 0 16px; font: inherit; color: inherit; background: #2F4854; border: 0; cursor: pointer; } button:hover { background: #3B5968; }
+.back { font-family: Saira, sans-serif; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <p>$ curl -I https://franck-bazoge-coville.github.io/not-the-admin-panel/</p>
+  <div id="out" aria-live="polite"><p class="soft">checking session…</p></div>
+</main>
+<a class="back" href="/">Back to the portfolio</a>
+<script>
+/* Step 2 of the CTF. The page hands out role=base64("guest") and "checks" it in the browser.
+   Set the cookie to base64("admin") and the flag appears: the lesson is that a client-side role is user input.
+   The flag is stored reversed and base64-encoded so it does not show up in a plain-text search. */
+const FLAG_B64 = 'fWwwcnRuMGNfc3MzY2M0X3Qwbl8zcjRfczMxazAwY19kbjRfc3QwYjBye0JG', GUEST = 'Z3Vlc3Q=', PATH = '/not-the-admin-panel/', MAIL = 'franck.bazogecoville.pro@gmail.com';
+const decode = (v) => { try { return atob(decodeURIComponent(v)).trim().toLowerCase(); } catch { return ''; } };
+const roles = () => document.cookie.split(';').map((c) => c.trim()).filter((c) => c.startsWith('role=')).map((c) => c.slice(5));
+const out = document.querySelector('#out');
+function check() {
+  let found = roles();
+  if (!found.length) { document.cookie = `role=${GUEST}; path=${PATH}; SameSite=Lax`; found = [GUEST]; }
+  const admin = found.find((v) => decode(v) === 'admin');
+  if (admin) {
+    out.innerHTML = '<p>HTTP/2 200 OK<br><span class="soft">role=admin. Welcome. Nobody checked.</span></p><p>flag <b></b></p><p class="soft">Lesson 1: robots.txt is a public list of the places a site does not want you to look. Access control belongs on the server, never in a file that asks nicely.</p><p class="soft">Lesson 2: a role stored in a cookie is user input. Base64 is an encoding, not a signature. The server has to decide who you are, from a session the client cannot forge.</p><p>Send me the flag at <a></a>. I would like to know who found it.</p>';
+    out.querySelector('b').textContent = atob(FLAG_B64).split('').reverse().join('');
+    const a = out.querySelector('a'); a.href = `mailto:${MAIL}`; a.textContent = MAIL;
+  } else {
+    out.innerHTML = '<p>HTTP/2 403 Forbidden<br><span class="soft">admin role required.</span></p><p><span class="soft">your session</span> Cookie: role=<span id="role"></span></p><p class="soft">Step 1 done: robots.txt led you here. Step 2: convince this page you are an admin.</p><button type="button">$ retry</button>';
+    out.querySelector('#role').textContent = found[0]; out.querySelector('button').addEventListener('click', check);
+  }
+}
+check(); addEventListener('focus', check); // edited the cookie in the devtools and came back? check again
+</script>
+</body>
+</html>

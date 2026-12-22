@@ -40,7 +40,8 @@ void main() {
   vec3 b = vec3(cam.x + d, i0.y, i0.z) + vec3(q, p.z) * size;
   b.xy += i2.z * p.z * size * vec2(sin(time * 1.7 + i0.x * 0.35 + i0.y * 0.2), 0.6 * cos(time * 1.3 + i0.x * 0.5)); // wind
   vw = place(b); gl_Position = screen(look(vw)); vp = b;
-  vc = vec4(mix(c.rgb, i1.rgb, c.a), i2.w * c.a); vl = vec4(l.x, l.y * i2.y, l.z, i2.x);
+  bool tinted = c.a > 0.9; vc = vec4(tinted ? i1.rgb : c.rgb, tinted ? i2.w : c.a * 2.0); // half: a part that glows in its own colour
+  vl = vec4(l.x, l.y * i2.y, l.z, i2.x);
 }`;
 const GLOW_VS = `
 in vec4 i0; in vec4 i1; out vec2 q; out vec3 col; ${BEND} uniform float around, night;
@@ -218,12 +219,13 @@ function boats(t) {
 }
 /* names beside the landmarks */
 const labels = [{ stop: 1, name: 'Traefik', u: BU - 5, v: BA - 3, h: BH + 13 }, { stop: 1, name: 'nginx', u: BU - 3, v: (gapA + gapB) / 2, h: BH + 5 }, { stop: 1, name: 'app', u: BU - 5, v: BB + 3, h: BH + 13 },
-  ...HOMES.map((h) => ({ ...h, stop: 2 })), ...TOWERS.map((t) => ({ ...t, stop: 5 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = l.name; el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el }; });
+  ...HOMES.map((h) => ({ ...h, stop: 2 })), ...SLABS.map((s) => ({ ...s, stop: 3 })), ...TOWERS.map((t) => ({ ...t, h: t.h + 3, stop: 5 })), ...CRATES.map((c) => ({ ...c, stop: 6 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = l.name; el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el }; });
 function place() {
   for (const l of labels) {
     const on = Math.abs(view.pos - l.stop) < 0.12;
     l.el.style.opacity = on ? 1 : 0;
-    if (on) { const [x, y] = project(l.u, l.v, l.h); l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; }
+    if (on) { const [x0, y0] = project(l.u, l.v, l.h), y = Math.max(18, y0), half = l.el.offsetWidth / 2 + 6, x = Math.min(view.W - half, Math.max(half, x0)); // never cut off at the edge
+      l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; }
   }
 }
 
@@ -271,17 +273,17 @@ function setup() {
   });
   gl.bindVertexArray(moving = gl.createVertexArray()); liveBuf = buffer(gl.ARRAY_BUFFER, live, gl.DYNAMIC_DRAW); attrs(24, gl.FLOAT, 12);
   buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(MAX * 36).map((_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]), gl.STATIC_DRAW);
-  if (weak) { gl.bindVertexArray(null); return; }
   life = program(LIFE_VS, BLOCKS_FS); halo = program(GLOW_VS, GLOW_FS);
-  for (const [kind, boxes] of Object.entries(MODELS)) { // one small model, and the list of its clones
+  for (const [kind, boxes] of Object.entries(MODELS)) {
+    if (weak && !SOLID.has(kind)) continue; // one small model, and the list of its clones
     const verts = [], list = LIFE[kind];
-    for (const [x0, y0, z0, x1, y1, z1, color] of boxes) FACES.forEach(([, corners, light], f) => { if (f === 5 && kind !== 'cloud') return; for (const i of [0, 1, 2, 0, 2, 3]) { const k = corners[i], z = k[2] ? z1 : z0; verts.push(k[0] ? x1 : x0, k[1] ? y1 : y0, z, ...(color || [255, 255, 255]).map((x) => x / 255), color ? 0 : 1, (f === 4 ? 1 : f === 5 ? 0.62 : 0.84) * (kind === 'cloud' ? 1.25 : 0.72 + 0.28 * Math.min(1, z)), light, ((kind === 'cloud' ? 48 : 56) + f) / 255, 0); } });
+    for (const [x0, y0, z0, x1, y1, z1, color, type] of boxes) FACES.forEach(([, corners, light], f) => { if ((f === 5 && kind !== 'cloud' && !SOLID.has(kind)) || (f === 0 && SOLID.has(kind)) || (type === 2 && f !== 1)) return; for (const i of [0, 1, 2, 0, 2, 3]) { const k = corners[i], z = k[2] ? z1 : z0; verts.push(k[0] ? x1 : x0, k[1] ? y1 : y0, z, ...(color || [255, 255, 255]).map((x) => x / 255), color ? (type === 1 ? 0.5 : 0) : 1, (f === 5 && SOLID.has(kind) ? 0.45 : f === 4 ? 1 : f === 5 ? 0.62 : 0.84) * (kind === 'cloud' ? 1.25 : 0.72 + 0.28 * Math.min(1, z)), light, ((kind === 'cloud' ? 48 : 56) + f) / 255, 0); } });
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buffer(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
     [[0, 3, 0], [1, 4, 12], [2, 4, 28]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, o); });
     const buf = buffer(gl.ARRAY_BUFFER, new Float32Array(list.flat()), gl.STATIC_DRAW);
     for (const i of [3, 4, 5]) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
     const starts = [0]; for (let c = 1; c <= U / CHUNK; c++) { let n = starts[c - 1]; while (n < list.length && list[n][0] < c * CHUNK) n++; starts.push(n); }
-    clones[kind] = { vao, buf, size: verts.length / 11, count: list.length, starts };
+    clones[kind] = { vao, buf, size: verts.length / 11, count: list.length, starts, u: list[0][0] };
   }
   gl.bindVertexArray(halos = gl.createVertexArray()); buffer(gl.ARRAY_BUFFER, new Float32Array(GLOWS.flatMap(([u, v, h, size, c, power]) => [u, v, h, size, ...c, power])), gl.STATIC_DRAW);
   for (const i of [3, 4]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, (i - 3) * 16); gl.vertexAttribDivisor(i, 1); }
@@ -293,8 +295,10 @@ function drawLife() {
   gl.uniform1f(u.around, U);
   const N = U / CHUNK, a = Math.floor(view.u / CHUNK) - 1, b = a + 2 + REACH / CHUNK; // only the clones between here and REACH
   for (const [kind, k] of Object.entries(clones)) {
+    if (!rich && !SOLID.has(kind)) continue;
     gl.bindVertexArray(k.vao);
     if (kind === 'cloud') { gl.uniform1f(u.drift, clock * 0.9); gl.uniform1f(u.reach, 1000); some(k, 0, k.count); continue; }
+    if (SOLID.has(kind)) { const d = mod(k.u - view.u + 60, U) - 60; if (d > -25 && d < (weak ? 85 : 190)) { gl.uniform1f(u.drift, 0); gl.uniform1f(u.reach, 1000); some(k, 0, 1); } continue; }
     gl.uniform1f(u.drift, 0); gl.uniform1f(u.reach, REACH);
     const from = mod(a, N), to = from + b - a;
     some(k, k.starts[from], k.starts[Math.min(to, N)] - k.starts[from]);
@@ -325,7 +329,7 @@ function frame(now) {
   const day = aim(), near = (k, r = 0.95) => Math.abs(view.pos - k) < r;
   cubes = 0;
   boats(clock); if (near(2)) smoke(clock);
-  if (near(0)) birds(clock); if (near(1)) bridge(); if (near(4)) { skiers(clock); snowfall(clock); } if (near(7)) fireflies(clock);
+  if (near(0)) birds(clock); if (near(1)) bridge(); if (near(4)) { skiers(clock); snowfall(clock); } if (near(7)) { fireflies(clock); for (let i = 0; i < 24; i++) { const a = clock * 0.22 + (i / 24) * Math.PI * 2; cube(spot(7) + 1, MID + 0.5 + Math.cos(a) * 15.6, GATE.h + 0.2 + Math.sin(a) * 15.6, 0.55, C.beam); } }
   gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
   const set = ({ p, u }) => { gl.useProgram(p); gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform3fv(u.top, day.top); gl.uniform3fv(u.low, day.low); };
   gl.disable(gl.DEPTH_TEST); set(sky); gl.uniform1f(sky.u.stars, day.stars); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -334,11 +338,45 @@ function frame(now) {
   light(blocks);
   drawLand();
   if (cubes) { gl.bindBuffer(gl.ARRAY_BUFFER, liveBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lb, 0, cubes * 24 * 24); gl.bindVertexArray(moving); gl.drawElements(gl.TRIANGLES, cubes * 36, gl.UNSIGNED_SHORT, 0); }
-  if (rich) { light(life); drawLife(); drawGlow(day); }
+  light(life); drawLife(); if (rich) drawGlow(day);
   place();
   if (!still.matches || deploy && clock < deploy.open + 6) wake();
 }
 function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+
+/* ---------- screenshots: a house opens its dashboard ---------- */
+const CY = 'Real interface, demo data.';
+const SHOTS = {
+  cyedin: [['etudiant', 'Students', 'Applications, the current internship and its three signatures.'], ['entreprise', 'Companies', 'Offers to publish, candidates to accept or refuse.'], ['admin', 'Admins', 'Every account and offer, with new companies to approve.'], ['tuteur', 'Tutors', 'The students they follow, and the agreements left to sign.'], ['jury', 'Juries', 'Internship files to read and approve.']]
+    .map(([file, name, text]) => ({ src: `assets/cyedin-${file}.webp`, w: 1600, h: 1000, name, text: `${text} ${CY}` })),
+  yoddit: [{ src: 'assets/yoddit-grafana.webp', w: 1560, h: 913, name: 'Yoddit in production', text: 'The Grafana dashboard I built, during a load spike: the backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.' }],
+  faces: [{ src: 'assets/faces-app.webp', w: 1842, h: 1120, name: 'The app', text: 'Drop in a photo, and it names the closest person it knows, or says it knows nobody like that.' }],
+};
+const box = $('#shot'); let set = [], shown = 0;
+function show(i) {
+  shown = mod(i, set.length); const s = set[shown], img = $('#shot img');
+  img.removeAttribute('src'); img.width = s.w; img.height = s.h; img.alt = `Screenshot: ${s.name}`; img.src = s.src;
+  $('#shot h2').textContent = s.name; $('#shot-text').textContent = s.text; $('#shot nav').hidden = set.length < 2; $('#shot-n').textContent = `${shown + 1} of ${set.length}`;
+}
+function openShot(name, i = 0) { set = SHOTS[name]; show(i); box.showModal(); }
+$$('[data-shot]').forEach((b) => b.addEventListener('click', () => { const [name, i] = b.dataset.shot.split(':'); openShot(name, +i || 0); }));
+$$('[data-step]').forEach((b) => b.addEventListener('click', () => show(shown + +b.dataset.step)));
+box.addEventListener('keydown', (e) => { if (set.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) show(shown + (e.key === 'ArrowRight' ? 1 : -1)); });
+box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+STONES.forEach((s, i) => { const g = $('#strip').getContext('2d'), p = g.createImageData(28, 30); [...s].forEach((c, k) => { const q = parseInt(c, 16) / 15; p.data.set([58 + q * 190, 44 + q * 178, 34 + q * 142, 255], k * 4); }); g.putImageData(p, i * 30, 0); });
+/** Which house is under the pointer? */
+function houseAt(e) {
+  if (!gl || Math.abs(view.pos - 2) > 0.12 || e.target.closest('.plate, a, button, dialog')) return -1;
+  let best = -1, near = Infinity;
+  HOMES.forEach(({ u, v, g, tall }, i) => {
+    const [x0, y0] = project(u, v - 4, g + tall + 7), [x1, y1, z] = project(u, v + 5, g);
+    if (e.clientX > x0 && e.clientX < x1 && e.clientY > y0 && e.clientY < y1 && z < near) { near = z; best = i; }
+  });
+  return best;
+}
+const shotOf = (i) => SHOTS.cyedin.findIndex((s) => s.name === HOMES[i].name);
+document.addEventListener('click', (e) => { const i = box.open ? -1 : houseAt(e); if (i >= 0) openShot('cyedin', shotOf(i)); });
+document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') document.body.style.cursor = !box.open && houseAt(e) >= 0 ? 'pointer' : ''; }, { passive: true });
 
 if (gl) {
   setup(); measure(); view.pos = target();

@@ -107,7 +107,7 @@ const HOMES = [['Students', 13, 6, C.blue, 12], ['Companies', 20, 16, C.red, 18]
   for (let k = 0; k < 6; k++) fill(u - 5, u + 5, v - 4 + k, v + 4 - k, g + tall + 1 + k, g + tall + 1 + k, roof);
   fill(u + 1, u + 2, v + 1, v + 2, g + tall + 2, g + tall + 8, C.brick); // chimney
   shine(u - 6, v, g + 5, 7, WARM, 0.45, 7);
-  return { name, u: u - 4, v, h: g + tall + 9, smoke: [u + 1.5, v + 1.5, g + tall + 9] };
+  return { name, g, tall, roof, u: u - 4, v, h: g + tall + 9, smoke: [u + 1.5, v + 1.5, g + tall + 9] };
 });
 
 /* ---------- 3. Eigenfaces: a stone head, half buried ---------- */
@@ -169,12 +169,12 @@ const TOWERS = [[12, 17, C.t1, C.t1b], [13, 26, C.t2, C.t2b], [39, 35, C.t3, C.t
   [[-2, 14, C.gold], [5, 20, C.blue], [1, 27, C.red], [6, 34, C.green], [-3, 40, C.violet]].forEach(([d, v, c], i) => {
     const g = ground(u + d, v), s = i === 2 ? 4 : 3;
     fill(u + d - s, u + d + s, v - s, v + s, g, g + s * 2, (x, y, z) => { const e = (Math.abs(x - u - d) === s) + (Math.abs(y - v) === s) + (z - g === s * 2 || z - g <= 1); return e > 1 ? C.wood : z - g === s ? C.gold : c; });
-    fill(u + d - s, u + d - s, v, v, g + s - 1, g + s, C.window);
   });
   for (const v of [9, 45]) { const g = ground(u - 6, v); fill(u - 6, u - 6, v, v, g, g + 6, C.wood); fill(u - 7, u - 5, v - 1, v + 1, g + 7, g + 8, C.lamp); shine(u - 7, v, g + 7.5, 9, WARM, 1, 13); }
 }
 
 /* ---------- 7. Contact: a gate shaped like the ring itself ---------- */
+const GATE = { h: ground(spot(7) + 4, MID) + 15 };
 {
   const u = spot(7) + 4, g = ground(u, MID), r = 13;
   fill(u - 7, u + 5, MID - 12, MID + 12, 3, g + 1, C.metal2); fill(u - 9, u - 8, MID - 8, MID + 8, 3, g, C.metal);
