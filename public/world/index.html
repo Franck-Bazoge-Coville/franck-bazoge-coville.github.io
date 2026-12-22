@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Franck Bazoge-Coville · a portfolio made of blocks</title>
+<meta name="description" content="My portfolio as a small world made of blocks, on the inside of a giant ring. Scroll to travel.">
+<meta name="theme-color" content="#24455F">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+/* A ring world made of blocks. The page scrolls, the ring turns. Corners are cut in steps, like everything else here. */
+@font-face { font-family: Saira; src: url(saira.woff2) format('woff2'); font-weight: 100 900; font-stretch: 50% 125%; }
+:root { --ink: #EEF3F1; --soft: #B4C3C4; --plate: #101B22; --gold: #F0BE55; --lost: #FF7A55; --pad: clamp(16px, 5vw, 88px); --s: 6px; }
+*, *::before, *::after { box-sizing: border-box; }
+html { background: #101B22; scrollbar-color: #4B6470 #101B22; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; color: var(--ink); font: 400 18px/29px Saira, sans-serif; }
+::selection { background: var(--gold); color: var(--plate); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 5px; } a:hover { color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; height: 100lvh; }
+.top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 32px; padding: 26px var(--pad); font-weight: 600; text-shadow: 0 1px 8px rgba(8, 18, 26, .7); }
+.top nav { display: flex; gap: 28px; }
+main { position: relative; z-index: 2; }
+section { min-height: 190vh; padding: 0 var(--pad); }
+section:first-child { min-height: 150vh; } section:last-child { min-height: 100vh; padding-bottom: 12vh; }
+.hold { position: sticky; top: 0; min-height: 100vh; display: flex; align-items: center; pointer-events: none; }
+.hold > * { pointer-events: auto; }
+h1 { max-width: 11.5em; font-size: clamp(38px, 5vw, 80px); line-height: 1.02; font-weight: 640; font-stretch: 112%; letter-spacing: -0.02em; text-wrap: balance; text-shadow: 0 2px 24px rgba(8, 18, 26, .55); }
+.intro .key { color: #FFE0A3; }
+.intro p { max-width: 480px; margin-top: 24px; font-size: 20px; line-height: 31px; text-shadow: 0 1px 10px rgba(8, 18, 26, .9); }
+.plate {
+  width: min(480px, 100%); padding: 36px 40px 38px; background: rgba(13, 23, 30, .93);
+  clip-path: polygon(0 calc(var(--s)*3), var(--s) calc(var(--s)*3), var(--s) var(--s), calc(var(--s)*3) var(--s), calc(var(--s)*3) 0, calc(100% - var(--s)*3) 0, calc(100% - var(--s)*3) var(--s), calc(100% - var(--s)) var(--s), calc(100% - var(--s)) calc(var(--s)*3), 100% calc(var(--s)*3), 100% calc(100% - var(--s)*3), calc(100% - var(--s)) calc(100% - var(--s)*3), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s)*3) calc(100% - var(--s)), calc(100% - var(--s)*3) 100%, calc(var(--s)*3) 100%, calc(var(--s)*3) calc(100% - var(--s)), var(--s) calc(100% - var(--s)), var(--s) calc(100% - var(--s)*3), 0 calc(100% - var(--s)*3));
+}
+h2 { font-size: clamp(34px, 3.3vw, 50px); line-height: 1.05; font-weight: 640; font-stretch: 112%; letter-spacing: -0.015em; }
+.meta { margin-top: 10px; font-size: 16px; line-height: 24px; color: var(--soft); }
+.plate p:not(.meta) { margin-top: 18px; }
+.key { color: var(--gold); font-weight: 600; }
+.links, .btns { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 18px; font-weight: 600; }
+.btns { gap: 10px; }
+button { min-height: 48px; padding: 0 18px; font: 600 16px/1 Saira, sans-serif; color: var(--ink); background: #22343E; border: 0; cursor: pointer; clip-path: polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px)); }
+button:hover { background: #2F4854; } button:active { background: #18262E; }
+button:focus-visible { outline-offset: -5px; }
+button[aria-pressed='true'] { color: var(--plate); background: var(--gold); }
+.result { min-height: 58px; font-variant-numeric: tabular-nums; } .result b { font-weight: 700; } .result .lost { color: var(--lost); }
+.counts li { display: grid; grid-template-columns: 56px 1fr; gap: 0 14px; margin-top: 16px; font-size: 17px; line-height: 26px; }
+.counts b { font-size: 36px; line-height: 30px; font-weight: 640; } .counts strong { display: block; font-weight: 650; }
+.skills li { margin-top: 12px; font-size: 17px; line-height: 26px; } .skills b { display: block; font-weight: 650; }
+.mail { font-size: clamp(17px, 1.5vw, 20px); font-weight: 650; overflow-wrap: anywhere; }
+.label { position: fixed; z-index: 1; left: 0; top: 0; padding: 1px 9px; font-size: 15px; line-height: 24px; font-weight: 600; white-space: nowrap; background: rgba(13, 23, 30, .88); opacity: 0; transition: opacity 200ms; pointer-events: none; }
+@media (max-width: 820px) {
+  body { font-size: 17px; line-height: 26px; }
+  .top nav { gap: 20px; }
+  .hold { align-items: flex-end; padding-bottom: 20px; min-height: 100svh; }
+  .plate { padding: 26px 24px 28px; width: 100%; } .plate p:not(.meta) { margin-top: 12px; }
+  .intro { padding-bottom: 28px; } .intro p { font-size: 18px; line-height: 28px; margin-top: 16px; }
+  .counts li { margin-top: 10px; font-size: 16px; line-height: 22px; } .btns button { flex: 1; padding: 0 8px; }
+  .label { font-size: 13px; line-height: 20px; padding: 0 6px; }
+}
+</style>
+</head>
+<body>
+<canvas id="world" aria-hidden="true"></canvas>
+<header class="top"><p>Franck Bazoge-Coville</p><nav aria-label="Main"><a href="/">Main site</a><a href="#yoddit">Projects</a><a href="#contact">Contact</a><a href="/cv/Franck-Bazoge-Coville-CV.pdf">CV</a></nav></header>
+<main>
+  <section id="start"><div class="hold"><div class="intro">
+    <h1>I build it block by block, then I try to break it.</h1>
+    <p>Engineering student at CY Tech, on exchange in Tartu, Estonia. Looking for a <span class="key">DevSecOps internship from June 2027</span>.</p>
+  </div></div></section>
+  <section id="yoddit"><div class="hold"><div class="plate">
+    <h2>Yoddit</h2><p class="meta">Kubernetes, GitLab CI, Helm, Grafana. Team of three, 2026.</p>
+    <p>A Reddit-style app we run on Kubernetes. On each deploy, the nginx bridge was pulled away while Traefik was still sending requests across. Now it waits five seconds, and the new one is in place first.</p>
+    <p class="result" aria-live="polite" id="result">Each block is a request. Deploy, and watch the bridge.</p>
+    <div class="btns"><button type="button" data-run="before" aria-pressed="false">Deploy before my fix</button><button type="button" data-run="after" aria-pressed="false">Deploy after</button></div>
+  </div></div></section>
+  <section id="cyedin"><div class="hold"><div class="plate">
+    <h2>CYedin</h2><p class="meta">Laravel, React, Inertia, PostgreSQL. Team of three, 2026.</p>
+    <p>One internship platform for students, companies, tutors, juries and admins. Each has its own dashboard, and I built <span class="key">all five</span>.</p>
+    <p class="links"><a href="https://github.com/Franck-Bazoge-Coville/CYedin">Read the code</a><a href="/assets/cyedin-demo.mp4">Watch the demo</a></p>
+  </div></div></section>
+  <section id="faces"><div class="hold"><div class="plate">
+    <h2>Eigenfaces</h2><p class="meta">Java, PCA. Team of five, 2026.</p>
+    <p>A desktop app that recognises faces, and says so when it doesn’t know one. I built the interface and tuned the recognition, from 85.3% to <span class="key">94.1%</span> accuracy on the test set.</p>
+  </div></div></section>
+  <section id="snow"><div class="hold"><div class="plate">
+    <h2>Samedis Neige</h2><p class="meta">PHP, JavaScript. Team of four, 2025.</p>
+    <p>A web app that turns a ski association’s spreadsheets into attendance sheets and ski groups. I made the interface and wrote the guide, so the volunteers <span class="key">run it without us</span>.</p>
+  </div></div></section>
+  <section id="labs"><div class="hold"><div class="plate">
+    <h2>Security labs</h2><p class="meta">University of Tartu, 2026. In the towers, one block for each.</p>
+    <ul class="counts">
+      <li><b>12</b><span><strong>Web Security</strong>Weeks of pentesting my own site, then defending it.</span></li>
+      <li><b>13</b><span><strong>Applied Cryptography</strong>Implementations in Python, up to a working TLS client.</span></li>
+      <li><b>39</b><span><strong>Cyberattacks &amp; Response</strong>Lab reports, from Docker escapes to disk forensics.</span></li>
+    </ul>
+  </div></div></section>
+  <section id="skills"><div class="hold"><div class="plate">
+    <h2>Inventory</h2>
+    <ul class="skills">
+      <li><b>CI/CD</b>GitLab CI, Docker, Helm, secret detection</li>
+      <li><b>Infrastructure</b>Kubernetes, Ansible, Traefik, Grafana, PostgreSQL</li>
+      <li><b>Security</b>TLS and PKI, web security, pentesting, forensics</li>
+      <li><b>Web</b>Python and Flask, Angular, Laravel, React, Java</li>
+      <li><b>Languages</b>French (native), English (fluent), Estonian (learning)</li>
+    </ul>
+  </div></div></section>
+  <section id="contact"><div class="hold"><div class="plate">
+    <h2>Join the party</h2>
+    <p>I’m free for four to six months from June 2027, in France, the EU or remote.</p>
+    <p><a class="mail" href="mailto:franck.bazogecoville.pro@gmail.com">franck.bazogecoville.pro@gmail.com</a></p>
+    <p class="links"><a href="https://www.linkedin.com/in/franck-bazoge-coville-127158456/">LinkedIn</a><a href="https://github.com/Franck-Bazoge-Coville">GitHub</a><a href="/cv/Franck-Bazoge-Coville-CV.pdf">CV</a></p>
+  </div></div></section>
+</main>
+<script src="world.js"></script>
+<script src="life.js"></script>
+<script src="ring.js"></script>
+</body>
+</html>

@@ -29,6 +29,7 @@ export default function Contact() {
           Forest: <a href="https://commons.wikimedia.org/wiki/File:2017-09-24_Austria,_Sch%C3%B6ckl_DSC_5004_DxO.jpg">Laurens R. Krol</a>,
           Schöckl, Austria, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured
         </span>
+        <a href="/world/">Explore this portfolio as a block world</a>
         <a href="#top">Back to top</a>
       </footer>
     </section>
