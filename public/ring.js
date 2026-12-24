@@ -246,7 +246,7 @@ function start(run) {
   const k0 = Math.ceil((open - reach - across) / EVERY);
   deploy = { run, open, k0, shut: (k0 + LOST - 1) * EVERY + reach + 0.12 };
   $$('[data-run]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.run === run));
-  $('#result').innerHTML = run === 'before' ? '<b class="lost">12 of 3,146 requests lost.</b> The bridge left while they were still crossing.' : '<b class="key">0 of 3,111 requests lost.</b> The new bridge is ready before the old one goes.';
+  $('#result').innerHTML = run === 'before' ? '<b class="lost">12 of 3,146 requests lost.</b> Few, but it could happen at every deploy.' : '<b class="key">0 of 3,111 requests lost.</b> The new bridge is in place first.';
   stir();
 }
 $$('[data-run]').forEach((b) => b.addEventListener('click', () => start(b.dataset.run)));

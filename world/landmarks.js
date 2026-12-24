@@ -113,7 +113,7 @@ const SLABS = [['average face', 21, 28], ['eigenface 1', 23, 21], ['eigenface 3'
 
 /* 5. the fort */
 detail('fort', spot(5), 0, 0, (box) => {
-  [[14, 17, C.t1], [15, 26, C.t2], [39, 35, C.t3]].forEach(([n, v, c]) => { // each block stays easy to count: the frame only holds the corners
+  [[15, 17, C.t1], [15, 26, C.t2], [39, 35, C.t3]].forEach(([n, v, c]) => { // each block stays easy to count: the frame only holds the corners
     const m = v + 0.5; box(-0.9, 5.9, m - 3.4, m + 3.4, 12, 12.35, IRON);
     for (const x of [-0.3, 5]) for (const y of [-2.8, 2.5]) box(x, x + 0.3, m + y, m + y + 0.3, 12, 12 + n, IRON);
     box(-0.5, 5.5, m - 3, m + 3, 12 + n, 12.6 + n, IRON); box(0.6, 4.4, m - 1.9, m + 1.9, 12.6 + n, 13.1 + n, dim(IRON, 1.4));
