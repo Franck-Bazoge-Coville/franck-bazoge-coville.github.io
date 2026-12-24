@@ -1,10 +1,15 @@
+/* The page scrolls, the ring turns. The world itself is built beforehand (world/bake.mjs): here it is only unpacked and drawn. */
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
+const canvas = $('#world'), gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); // edges are smoothed at the end, see EDGES_FS
 /** Is there a real graphics card? Without one, the processor draws everything, so the world gets lighter. */
-const weak = (() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return true; const e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /llvmpipe|softpipe|swiftshader|software|basic render/i.test(n); })();
-const canvas = $('#world'), gl = canvas.getContext('webgl2', { antialias: !weak, alpha: false, powerPreference: 'high-performance' });
+const weak = (() => { if (!gl) return true; const e = gl.getExtension('WEBGL_debug_renderer_info'); return /llvmpipe|softpipe|swiftshader|software|basic render/i.test(String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); })();
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const R = U / (2 * Math.PI), sections = $$('section');
+const mod = (n, m) => ((n % m) + m) % m, hash = (a, b) => { let n = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+const sections = $$('main > section');
 const hex = (s) => [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) / 255), lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), clamp = (x) => Math.min(1, Math.max(0, x));
+/** Numbers about the land, filled in once it has arrived. `spot(k)` is where the landmark of stop k stands. */
+let world, U, V, H, STEP, STOPS, SEA, CHUNK, C, R, MID, HOMES = [];
+const spot = (k) => k * STEP + 54;
 
 /* one day, from dawn to night: sky above, sky at the horizon, sunlight, light in the shade, stars, height of the eye, tilt, zoom (the opening is wide, to take in the whole ring) */
 const DAY = [
@@ -15,11 +20,15 @@ const DAY = [
 
 function program(vs, fs) {
   const p = gl.createProgram();
-  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); }
+  const parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float; precision highp int; precision highp usampler2D;\n' + s); gl.compileShader(o); gl.attachShader(p, o); return o; });
   ['p', 'c', 'l', 'i0', 'i1', 'i2'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
   gl.linkProgram(p);
-  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
-  return { p, u };
+  return { p, parts, u: {} };
+}
+/** Asking for the result makes the page wait, so all programs are started first and asked at the end. */
+function ready(q) {
+  if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(q.p), ...q.parts.map((o) => gl.getShaderInfoLog(o)));
+  for (let i = 0; i < gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(q.p, i).name; q.u[n] = gl.getUniformLocation(q.p, n); }
 }
 /** Every shader bends the flat strip into the ring in the same way. */
 const BEND = `
@@ -27,21 +36,104 @@ uniform vec4 cam, lens; uniform float R, time;
 vec3 place(vec3 p) { float a = (p.x - cam.x) / R, r = R - p.z; return vec3(p.y - cam.y, R - r * cos(a) - cam.z, -r * sin(a)); }
 vec3 look(vec3 w) { float s = sin(cam.w), k = cos(cam.w); return vec3(w.x, k * w.y + s * w.z, -s * w.y + k * w.z); }
 vec4 screen(vec3 e) { return vec4(e.x * lens.x + lens.z * -e.z, e.y * lens.y + lens.w * -e.z, -e.z * 1.002 - 1.0, -e.z); }`;
-const BLOCKS_VS = `
-in vec3 p; in vec4 c; in vec4 l; out vec4 vc; out vec4 vl; out vec3 vp; out vec3 vw; ${BEND}
-void main() { vw = place(p); gl_Position = screen(look(vw)); vc = c; vl = l; vp = p; }`;
-const LIFE_VS = `
-in vec3 p; in vec4 c; in vec4 l; in vec4 i0; in vec4 i1; in vec4 i2; out vec4 vc; out vec4 vl; out vec3 vp; out vec3 vw; ${BEND}
-uniform float drift, reach, around;
+const SKY = `vec3 sky(float y, vec3 top, vec3 low) { return mix(low, top, smoothstep(-0.05, 0.75, y)); }`;
+/** Light and haze are worked out at the corners of each block, not at each pixel: blocks are small, so it looks the same and costs far less. Colour on the screen = paint × grain + air. */
+const LIGHT = `
+uniform vec3 top, low, sun, amb; uniform float glow; ${SKY}
+vec3 lit(vec3 base, float ao, float sunny, float lamp) {
+  vec3 col = base * (amb * ao * 0.95 + sun * sunny * 0.6 * (0.55 + 0.45 * ao));
+  col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.88);
+  return col + base * vec3(1.0, 0.66, 0.34) * lamp * (0.08 + 1.15 * glow) * (0.5 + 0.5 * ao); // lamplight
+}
+float haze(float dist) { return min(1.0 - exp(-pow(dist / 190.0, 1.7)), 0.74); } // the far side of the ring fades, but never disappears
+void shade(vec3 col, vec3 base, float ao, float shine, vec3 w, out vec3 paint, out vec3 air) {
+  float dist = length(w), f = haze(dist) * (1.0 - shine * 0.6);
+  paint = col * (1.0 - shine) * (1.0 - f);
+  air = base * (0.8 + 0.2 * ao) * (0.95 + 0.2 * glow) * shine * (1.0 - f) + sky(w.y / dist, top, low) * f;
+}`;
+const CORNERS = `
+const ivec3 CORNER[24] = ivec3[24](ivec3(1,0,0),ivec3(1,1,0),ivec3(1,1,1),ivec3(1,0,1), ivec3(0,1,0),ivec3(0,0,0),ivec3(0,0,1),ivec3(0,1,1), ivec3(1,1,0),ivec3(0,1,0),ivec3(0,1,1),ivec3(1,1,1),
+  ivec3(0,0,0),ivec3(1,0,0),ivec3(1,0,1),ivec3(0,0,1), ivec3(0,0,1),ivec3(1,0,1),ivec3(1,1,1),ivec3(0,1,1), ivec3(0,1,0),ivec3(1,1,0),ivec3(1,0,0),ivec3(0,0,0));
+const float SUNNY[6] = float[6](0.1, 0.62, 0.05, 0.4, 1.0, 0.0);`;
+/** One side of a block is 8 bytes in a texture; its four corners are worked out from them. */
+const SIDE = `
+uniform usampler2D sides; uniform vec4 pal[64]; uniform float scale; ${CORNERS}
+const float AO[4] = float[4](0.44, 0.647, 0.831, 1.0);
+void side(out vec3 p, out vec3 base, out float shine, out float ao, out float sunny, out float lamp, out int f) {
+  int q = gl_VertexID >> 2, i = gl_VertexID & 3; uvec4 d = texelFetch(sides, ivec2(q & 1023, q >> 10), 0); int a = int(d.x), b = int(d.y);
+  ivec4 o = ivec4(b >> 6 & 3, b >> 8 & 3, b >> 10 & 3, b >> 12 & 3);
+  if (o.x + o.z < o.y + o.w) i = (i + 1) & 3; // cut the square along its other diagonal, so the corner shading stays even
+  f = a >> 23 & 7; p = vec3(ivec3(a & 1023, a >> 10 & 63, a >> 16 & 127) + CORNER[f * 4 + i]) * scale;
+  vec4 c = pal[b & 63]; base = min(c.rgb * (0.93 + float(b >> 22 & 63) / 63.0 * 0.12), 1.0); shine = c.a; if (shine > 0.5) base = c.rgb;
+  ao = AO[o[i]] * (f == 4 ? 1.0 : f == 5 ? 0.5 : 0.8); sunny = SUNNY[f] * float(a >> 26 & 1); lamp = float(b >> 14 & 255) / 255.0;
+}`;
+const GRAIN = `
+float rnd(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float grain(vec3 vp, int face, float near) { // a pixel texture, 8 × 8 to a block, worked out here instead of stored
+  vec3 t = vp * 8.0, flat8 = floor(vp + 0.5) * 8.0 + 0.5;
+  if (face < 2) t.x = flat8.x; else if (face < 4) t.y = flat8.y; else t.z = flat8.z;
+  return 1.0 + near * ((rnd(floor(t)) - 0.5) * 0.17 + (rnd(floor(t / 4.0) + 9.0) - 0.5) * 0.1);
+}`;
+const LAND_VS = `
+out vec3 paint, air, vp; out float near; flat out int face; uniform float rich; ${BEND} ${LIGHT} ${SIDE}
 void main() {
-  float d = mod(i0.x + drift - cam.x + around * 0.5, around) - around * 0.5; // along the ring from the camera
-  vec2 q = p.xy; int t = int(i1.w + 0.5); if (t == 1) q = vec2(-q.y, q.x); else if (t == 2) q = -q; else if (t == 3) q = vec2(q.y, -q.x);
-  float size = i0.w * smoothstep(reach, reach * 0.75, d); // it grows as you come closer, so nothing pops up
-  vec3 b = vec3(cam.x + d, i0.y, i0.z) + vec3(q, p.z) * size;
-  b.xy += i2.z * p.z * size * vec2(sin(time * 1.7 + i0.x * 0.35 + i0.y * 0.2), 0.6 * cos(time * 1.3 + i0.x * 0.5)); // wind
-  vw = place(b); gl_Position = screen(look(vw)); vp = b;
-  bool tinted = c.a > 0.9; vc = vec4(tinted ? i1.rgb : c.rgb, tinted ? i2.w : c.a * 2.0); // half: a part that glows in its own colour
-  vl = vec4(l.x, l.y * i2.y, l.z, i2.x);
+  vec3 base; float shine, ao, sunny, lamp; side(vp, base, shine, ao, sunny, lamp, face);
+  vec3 w = place(vp); gl_Position = screen(look(w)); shade(lit(base, ao, sunny, lamp), base, ao, shine, w, paint, air);
+  near = rich * smoothstep(95.0, 35.0, length(w));
+}`;
+const LAND_FS = `
+in vec3 paint, air, vp; in float near; flat in int face; out vec4 o; ${GRAIN}
+void main() { o = vec4(paint * (near > 0.0 ? grain(vp, face, near) : 1.0) + air, 1); }`;
+const WATER_VS = `
+out vec3 col, vp, vw; ${BEND} ${LIGHT} ${SIDE}
+void main() { vec3 base; float shine, ao, sunny, lamp; int f; side(vp, base, shine, ao, sunny, lamp, f); vw = place(vp); gl_Position = screen(look(vw)); col = lit(base, ao, sunny, lamp); }`;
+const WATER_FS = `
+in vec3 col, vp, vw; out vec4 o; uniform vec4 cam; uniform float R, time, rich; ${LIGHT} ${GRAIN}
+void main() { // it mirrors the sky, and small waves break the mirror up
+  float dist = length(vw), a = (vp.x - cam.x) / R, near = rich * smoothstep(95.0, 35.0, dist); vec3 v = vw / dist, n = vec3(0, cos(a), sin(a)), c = near > 0.0 ? col * grain(vp, 4, near) : col;
+  float h = rnd(vec3(floor(vec2(vp.x * 1.5, vp.y * 3.0)), 3)), wave = sin(time * 1.5 + h * 6.28 + vp.x * 0.7);
+  vec3 m = reflect(v, normalize(n + vec3(0.05 * wave, 0, 0.07 * wave)));
+  float edge = pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 2.5);
+  c = mix(c, sky(m.y, top, low) * 1.04, 0.22 + 0.55 * edge);
+  float crest = step(0.93, rnd(vec3(floor(vec2(vp.x * 2.0 - time * 1.4, vp.y * 4.0)), 5))) * smoothstep(120.0, 30.0, dist);
+  c += (sun * 0.3 + 0.1) * crest * (0.35 + 0.65 * wave * wave);
+  o = vec4(mix(c, sky(v.y, top, low), haze(dist)), 1);
+}`;
+const PLAIN_FS = `in vec3 col; out vec4 o; void main() { o = vec4(col, 1); }`;
+const LIFE_VS = `
+in vec4 p, c, l, i0, i1, i2; out vec3 col; ${BEND} ${LIGHT}
+uniform float drift, reach, around, cloud;
+void main() {
+  vec3 at = i0.xyz / 64.0 - vec3(0, 128, 0); float size = i0.w / 1024.0, d = mod(at.x + drift - cam.x + around * 0.5, around) - around * 0.5; // along the ring from the camera
+  vec3 k = p.xyz / 256.0; vec2 q = k.xy; int t = int(i1.w * 255.0 + 0.5); if (t == 1) q = vec2(-q.y, q.x); else if (t == 2) q = -q; else if (t == 3) q = vec2(q.y, -q.x);
+  size *= smoothstep(reach, reach * 0.75, d); // it grows as you come closer, so nothing pops up
+  vec3 b = vec3(cam.x + d, at.yz) + vec3(q, k.z) * size;
+  b.xy += i2.z * k.z * size * vec2(sin(time * 1.7 + at.x * 0.35 + at.y * 0.2), 0.6 * cos(time * 1.3 + at.x * 0.5)); // wind
+  vec3 w = place(b), paint, air; gl_Position = screen(look(w));
+  bool tinted = c.a > 0.9; vec3 base = tinted ? i1.rgb : c.rgb; float shine = tinted ? i2.w : step(0.3, c.a), ao = l.x * 1.275;
+  vec3 lt = lit(base, ao, l.y * i2.y, i2.x); if (cloud > 0.5) lt = mix(lt, sky(normalize(w).y, top, low), 0.62); // clouds stay soft behind the words
+  shade(lt, base, ao, shine, w, paint, air); col = paint + air;
+}`;
+const CUBE_VS = `
+in vec4 i0, i1; out vec3 col; ${BEND} ${LIGHT} ${CORNERS}
+void main() { // i0: place and depth · i1: length, height, colour, glow
+  int f = gl_VertexID >> 2; vec3 k = vec3(CORNER[gl_VertexID]), w = place(i0.xyz + (k - vec3(0.5, 0.5, 0)) * vec3(i1.x, i0.w, i1.y)), paint, air; gl_Position = screen(look(w));
+  int c = int(i1.z); vec3 base = vec3(c >> 16, c >> 8 & 255, c & 255) / 255.0; float ao = f == 4 ? 1.0 : 0.784;
+  shade(lit(base, ao, SUNNY[f], 0.0), base, ao, i1.w, w, paint, air); col = paint + air;
+}`;
+/** Smooth edges for a third of the price of the browser's own: find where light and dark meet, and blend along that line (FXAA). */
+const EDGES_FS = `
+out vec4 o; uniform sampler2D pic; uniform vec2 px;
+float light(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec3 get(vec2 p) { return texture(pic, p).rgb; }
+void main() {
+  vec2 p = gl_FragCoord.xy * px; vec3 here = get(p);
+  float m = light(here), a = light(get(p + vec2(-0.5, -0.5) * px)), b = light(get(p + vec2(0.5, -0.5) * px)), c = light(get(p + vec2(-0.5, 0.5) * px)), d = light(get(p + vec2(0.5, 0.5) * px));
+  float lo = min(m, min(min(a, b), min(c, d))), hi = max(m, max(max(a, b), max(c, d)));
+  if (hi - lo < max(0.03, hi * 0.08)) { o = vec4(here, 1); return; }
+  vec2 dir = vec2(c + d - a - b, a + c - b - d); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((a + b + c + d) * 0.03, 0.0078)), -8.0, 8.0) * px;
+  vec3 near = 0.5 * (get(p - dir / 6.0) + get(p + dir / 6.0)), wide = near * 0.5 + 0.25 * (get(p - dir * 0.5) + get(p + dir * 0.5));
+  float l = light(wide); o = vec4(l < lo || l > hi ? near : wide, 1);
 }`;
 const GLOW_VS = `
 in vec4 i0; in vec4 i1; out vec2 q; out vec3 col; ${BEND} uniform float around, night;
@@ -52,35 +144,6 @@ void main() {
   col = i1.rgb * i1.w * (0.1 + 0.6 * night) * exp(-length(w) / 170.0) * (0.94 + 0.06 * sin(time * 3.0 + i0.x)) * step(-20.0, d);
 }`;
 const GLOW_FS = `in vec2 q; in vec3 col; out vec4 o; void main() { float a = max(0.0, 1.0 - length(q)); o = vec4(col * a * a, 0); }`;
-const SKY = `vec3 sky(float y, vec3 top, vec3 low) { return mix(low, top, smoothstep(-0.05, 0.75, y)); }`;
-const BLOCKS_FS = `
-in vec4 vc; in vec4 vl; in vec3 vp; in vec3 vw; out vec4 o; uniform vec4 cam; uniform vec3 top, low, sun, amb; uniform float glow, time, rich, R; ${SKY}
-float rnd(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-void main() {
-  int id = int(vl.z * 255.0 + 0.5), face = id & 7; float dist = length(vw); vec3 base = vc.rgb;
-  if (rich > 0.5 && id < 16 && dist < 95.0) { // a pixel texture, 8 × 8 to a block, worked out here instead of stored
-    vec3 t = vp * 8.0, flat8 = floor(vp + 0.5) * 8.0 + 0.5;
-    if (face < 2) t.x = flat8.x; else if (face < 4) t.y = flat8.y; else t.z = flat8.z;
-    float near = smoothstep(95.0, 35.0, dist);
-    base *= 1.0 + near * ((rnd(floor(t)) - 0.5) * 0.17 + (rnd(floor(t / 4.0) + 9.0) - 0.5) * 0.1);
-  }
-  vec3 col = base * (amb * vl.x * 0.95 + sun * vl.y * 0.6 * (0.55 + 0.45 * vl.x));
-  col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.88);
-  col += base * vec3(1.0, 0.66, 0.34) * vl.w * (0.08 + 1.15 * glow) * (0.5 + 0.5 * vl.x); // lamplight
-  if ((id & 8) == 8 && id < 16 && face == 4) { // water: it mirrors the sky, and small waves break the mirror up
-    float a = (vp.x - cam.x) / R; vec3 v = vw / dist, n = vec3(0, cos(a), sin(a));
-    vec2 cell = floor(vec2(vp.x * 1.5, vp.y * 3.0)); float h = rnd(vec3(cell, 3)), wave = sin(time * 1.5 + h * 6.28 + vp.x * 0.7);
-    vec3 m = reflect(v, normalize(n + vec3(0.05 * wave, 0, 0.07 * wave)));
-    float edge = pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 2.5);
-    col = mix(col, sky(m.y, top, low) * 1.04, 0.22 + 0.55 * edge);
-    float crest = step(0.93, rnd(vec3(floor(vec2(vp.x * 2.0 - time * 1.4, vp.y * 4.0)), 5))) * smoothstep(120.0, 30.0, dist);
-    col += (sun * 0.3 + 0.1) * crest * (0.35 + 0.65 * wave * wave);
-  }
-  if (id >= 48 && id < 56) col = mix(col, sky(vw.y / dist, top, low), 0.62); // clouds stay soft behind the words
-  col = mix(col, vc.rgb * (0.8 + 0.2 * vl.x) * (0.95 + 0.2 * glow), vc.a);
-  float f = 1.0 - exp(-pow(dist / 190.0, 1.7)); // haze: the far side of the ring fades, but never disappears
-  o = vec4(mix(col, sky(vw.y / dist, top, low), min(f, 0.74) * (1.0 - vc.a * 0.6)), 1);
-}`;
 const SKY_VS = `out vec2 q; void main() { q = vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1); gl_Position = vec4(q, 1, 1); }`;
 const SKY_FS = `
 in vec2 q; out vec4 o; uniform vec4 cam, lens; uniform vec3 top, low; uniform float stars; ${SKY}
@@ -101,21 +164,29 @@ void main() {
 const view = { pos: 0, speed: 0, u: 0, cam: [0, 0, 0, 0], lens: [1, 1, 0, 0], W: 1, H: 1 };
 const soft = (k) => k * k * (3 - 2 * k);
 /** Between two stops the camera makes one slow arc, just high enough to pass over everything on the way. It leaves and lands level. */
-const ARC = DAY.slice(1).map((b, i) => {
+let ARC = [];
+const arcs = () => DAY.slice(1).map((b, i) => {
   let rise = 5;
-  for (let x = 4; x < STEP - 3; x++) {
-    let tall = 0;
-    for (let d = -3; d <= 3; d++) for (let v = MID - 4; v <= MID + 4; v++) for (let h = H - 1; h > tall; h--) if (at(i * STEP + x + d, v, h)) tall = h;
-    const k = x / STEP, base = lerp(DAY[i].eye, b.eye, soft(k));
-    if (tall + 4 > base) rise = Math.max(rise, (tall + 4 - base) / Math.sin(k * Math.PI) ** 2);
-  }
+  for (let x = 4; x < STEP - 3; x++) { const k = x / STEP, base = lerp(DAY[i].eye, b.eye, soft(k)), tall = world.tallest[i][x]; if (tall + 4 > base) rise = Math.max(rise, (tall + 4 - base) / Math.sin(k * Math.PI) ** 2); }
   return rise;
 });
-let centres = [], sharp = weak ? 0.6 : 1, slow = 0; // sharp drops when the computer can't keep up
+let centres = [], sharp = weak ? 0.6 : 1; // sharp drops when the computer can't keep up
+/** The picture is drawn on a sheet of its own first, so its edges can be smoothed on the way to the screen. */
+let paper = null;
+function sheet(w, h) {
+  if (paper) { gl.deleteFramebuffer(paper.to); gl.deleteTexture(paper.pic); gl.deleteRenderbuffer(paper.depth); }
+  paper = { to: gl.createFramebuffer(), pic: gl.createTexture(), depth: gl.createRenderbuffer() };
+  gl.bindTexture(gl.TEXTURE_2D, paper.pic); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, paper.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, paper.pic, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, paper.depth);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
 function measure() {
   view.W = innerWidth; view.H = canvas.clientHeight || innerHeight;
   const d = Math.min(1.5, devicePixelRatio || 1) * sharp;
-  canvas.width = view.W * d; canvas.height = view.H * d;
+  const w = Math.round(view.W * d), h = Math.round(view.H * d);
+  if (canvas.width !== w || canvas.height !== h || !paper) { canvas.width = w; canvas.height = h; if (!weak) sheet(w, h); }
   // the point where each card has just settled, and the point where it starts to leave
   centres = sections.map((s, i) => { const y = s.getBoundingClientRect().top + scrollY; const stay = Math.max(0, s.offsetHeight - innerHeight); return [y + (i ? stay * 0.25 : 0), y + stay * (i ? 0.75 : 0.5)]; });
 }
@@ -144,31 +215,22 @@ function project(u, v, h) {
 }
 
 /* ---------- things that move ---------- */
-const MAX = 700, live = new ArrayBuffer(MAX * 24 * 24), lf = new Float32Array(live), lb = new Uint8Array(live);
-let cubes = 0;
-function cube(u, v, h, s, c, su = s, sh = s) {
-  if (cubes >= MAX) return;
-  const p = pal[c];
-  FACES.forEach(([, corners, sun], f) => corners.forEach((k, i) => {
-    const o = (cubes * 24 + f * 4 + i) * 24;
-    lf[o / 4] = u + (k[0] - 0.5) * su; lf[o / 4 + 1] = v + (k[1] - 0.5) * s; lf[o / 4 + 2] = h + k[2] * sh;
-    lb[o + 12] = p[0]; lb[o + 13] = p[1]; lb[o + 14] = p[2]; lb[o + 15] = p[3] * 255; lb[o + 16] = f === 4 ? 255 : 200; lb[o + 17] = sun * 255; lb[o + 18] = 56 + f; lb[o + 19] = 0;
-  }));
-  cubes++;
-}
+const MAX = 700, live = new Float32Array(MAX * 8);
+let cubes = 0, inks = [];
+function cube(u, v, h, s, c, su = s, sh = s) { if (cubes < MAX) live.set([u, v, h, s, su, sh, inks[c][0], inks[c][1]], cubes++ * 8); }
 
 /* Requests cross the bridge one after the other. A deploy replaces its middle part. */
 const EVERY = 0.2, SPEED = 13, LOST = 12;
-let clock = 0, deploy = null;
-const { u: BU, h: BH, a: BA, b: BB, gapA, gapB } = BRIDGE, reach = (gapA - BA) / SPEED, across = (gapB + 1 - gapA) / SPEED;
+let clock = 0, deploy = null, BU, BH, BA, BB, gapA, gapB, reach, across; // filled in with the land
 function start(run) {
+  if (!world) return;
   const open = clock + 0.7;
   // the first request that is still on the middle part when it goes, then the eleven behind it
   const k0 = Math.ceil((open - reach - across) / EVERY);
   deploy = { run, open, k0, shut: (k0 + LOST - 1) * EVERY + reach + 0.12 };
   $$('[data-run]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.run === run));
   $('#result').innerHTML = run === 'before' ? '<b class="lost">12 of 3,146 requests lost.</b> The bridge left while they were still crossing.' : '<b class="key">0 of 3,111 requests lost.</b> The new bridge is ready before the old one goes.';
-  wake();
+  stir();
 }
 $$('[data-run]').forEach((b) => b.addEventListener('click', () => start(b.dataset.run)));
 function span(dh, du, c) { for (let v = gapA; v <= gapB; v++) cube(BU + 0.5 + du, v + 0.5, BH - 2 + dh, 1, v % 4 === 2 ? C.gold : c, 5, 2); }
@@ -195,9 +257,10 @@ function bridge() {
     }
   }
 }
+const riverV = (u) => world.river[Math.floor(u)];
 function skiers(t) {
   [C.red, C.gold, C.blue, C.violet, C.green].forEach((c, i) => {
-    const k = mod(t * 0.075 + i / 5, 1), u = runU(k), v = runV(k), g = Math.max(ground(u, v), ground(u - 1, v)) + 1;
+    const k = mod(t * 0.075 + i / 5, 1), x = k * 600, a = world.run[Math.floor(x)], b = world.run[Math.floor(x) + 1], u = lerp(a[0], b[0], x % 1), v = lerp(a[1], b[1], x % 1), g = a[2];
     cube(u, v, g, 1.3, C.dark, 1.3, 1); cube(u, v, g + 1, 1.5, c, 1.5, 1.6); cube(u, v, g + 2.6, 1, C.skin);
   });
 }
@@ -210,147 +273,209 @@ function smoke(t) { HOMES.forEach(({ smoke: [u, v, h] }, i) => { for (let n = 0;
 function boats(t) {
   for (let i = 0; i < 12; i++) {
     const u = mod(i * 73 + 20 + t * (1.1 + (i % 3) * 0.3), U), d = mod(u - view.u + U / 2, U) - U / 2;
-    if (d < -10 || d > 170 || biomeAt(Math.floor(u), Math.floor(riverV(u))) === 4) continue; // the river is frozen in the snow
+    if (d < -10 || d > 170 || world.frozen[Math.floor(u)]) continue; // the river is frozen in the snow
     const v = riverV(Math.floor(u)) * (1 - (u % 1)) + riverV(Math.floor(u) + 1) * (u % 1) + 0.5, h = SEA + 0.9 + Math.sin(t * 1.6 + i) * 0.08, c = [C.red, C.blue, C.gold, C.violet][i % 4];
     cube(u, v, h, 1.3, C.wood, 3, 0.6); cube(u + 1.8, v, h + 0.2, 0.8, C.wood, 0.8, 0.6); cube(u, v, h + 0.6, 0.16, C.trunk, 0.16, 3.2);
     cube(u - 0.5, v, h + 1.1, 0.12, C.wall, 1, 2.2); cube(u - 0.5, v, h + 1.9, 0.16, c, 1.04, 0.6); cube(u + 0.8, v, h + 0.6, 0.4, c, 0.4, 0.6); cube(u + 0.8, v, h + 1.2, 0.35, C.skin, 0.35, 0.35);
-    if (biomeAt(Math.floor(u), 13) > 4) cube(u + 1.8, v, h + 0.8, 0.4, C.lamp, 0.4, 0.4);
+    if (world.dark[Math.floor(u)]) cube(u + 1.8, v, h + 0.8, 0.4, C.lamp, 0.4, 0.4);
   }
 }
 /* names beside the landmarks */
-const labels = [{ stop: 1, name: 'Traefik', u: BU - 5, v: BA - 3, h: BH + 13 }, { stop: 1, name: 'nginx', u: BU - 3, v: (gapA + gapB) / 2, h: BH + 5 }, { stop: 1, name: 'app', u: BU - 5, v: BB + 3, h: BH + 13 },
-  ...HOMES.map((h) => ({ ...h, stop: 2 })), ...SLABS.map((s) => ({ ...s, stop: 3 })), ...TOWERS.map((t) => ({ ...t, h: t.h + 3, stop: 5 })), ...CRATES.map((c) => ({ ...c, stop: 6 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = l.name; el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el }; });
-function place() {
+let labels = [];
+const naming = () => [{ stop: 1, name: 'Traefik', u: BU - 5, v: BA - 3, h: BH + 13 }, { stop: 1, name: 'nginx', u: BU - 3, v: (gapA + gapB) / 2, h: BH + 5 }, { stop: 1, name: 'app', u: BU - 5, v: BB + 3, h: BH + 13 },
+  ...HOMES.map((h) => ({ ...h, stop: 2 })), ...world.SLABS.map((s) => ({ ...s, stop: 3 })), ...world.TOWERS.map((t) => ({ ...t, h: t.h + 3, stop: 5 })), ...world.CRATES.map((c) => ({ ...c, stop: 6 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = l.name; el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el, on: false }; });
+let placed = '';
+function place() { // only when the view has changed: nothing here moves by itself
+  const now = `${view.pos} ${view.W} ${view.H} ${scrollY}`; if (now === placed) return; placed = now;
+  const card = sections[Math.round(view.pos)]?.querySelector('.plate')?.getBoundingClientRect();
   for (const l of labels) {
-    const on = Math.abs(view.pos - l.stop) < 0.12;
-    l.el.style.opacity = on ? 1 : 0;
-    if (on) { const [x0, y0] = project(l.u, l.v, l.h), y = Math.max(18, y0), half = l.el.offsetWidth / 2 + 6, x = Math.min(view.W - half, Math.max(half, x0)); // never cut off at the edge
-      l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`; }
+    let on = Math.abs(view.pos - l.stop) < 0.12;
+    if (on) { const [x0, y0] = project(l.u, l.v, l.h), y = Math.max(18, y0), half = (l.wide ||= l.el.offsetWidth) / 2 + 6, x = Math.min(view.W - half, Math.max(half, x0)); // never cut off at the edge
+      l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      if (card && x + half > card.left && x - half < card.right && y + 13 > card.top && y - 13 < card.bottom) on = false; } // the card is see-through: no name behind its text
+    if (on !== l.on) { l.on = on; l.el.style.opacity = on ? 1 : 0; }
   }
 }
 
 /* ---------- drawing ---------- */
-let blocks, sky, life, halo, clones = {}, halos, rich = !weak, full, far, moving, liveBuf, raf = 0, last = 0, drawn = 0;
+let land, water, sky, life, halo, crowd, edges, parts = [], clones = [], halos, moving, liveBuf, order, rich = !weak, raf = 0, last = 0, drawn = 0;
 const FAR = weak ? 75 : 130; // from here on, half the detail is enough
-
-/** Draw only the stretches of ring on the screen, and skip the sides that face away. */
-function drawLand() {
-  const [cu, , ch, tilt] = view.cam, [lx, ly, ox, oy] = view.lens, s = Math.sin(tilt), k = Math.cos(tilt);
-  drawn = 0;
-  for (const part of [full, far]) {
-    let bound = false, start = 0, count = 0;
-    const flush = () => { if (!count) return; if (!bound) { gl.bindVertexArray(part.vao); bound = true; } gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4); drawn += count / 6; count = 0; };
-    for (const g of part.groups) {
-      const d = mod(g.from - cu + U / 2, U) - U / 2; // distance along the ring, negative behind the camera
-      const away = Math.abs(d + CHUNK / 2);
-      if (part === far ? away <= FAR : away > FAR + CHUNK) continue; // one stretch is drawn twice, to hide the seam
-      let left = 1, right = 1, low = 1, high = 1, back = 1, ahead = false, above = false;
-      for (let i = 0; i < 8; i++) {
-        const a = (d + (i & 1 ? CHUNK : 0)) / R, r = R - (i & 2 ? H : 0), x = (i & 4 ? V : 0) - MID, y = R - r * Math.cos(a) - ch, z = -r * Math.sin(a);
-        const ey = k * y + s * z, w = s * y - k * z, X = x * lx + ox * w, Y = ey * ly + oy * w; // clip space
-        if (X >= -w) left = 0; if (X <= w) right = 0; if (Y >= -w) low = 0; if (Y <= w) high = 0; if (w > 0.5) back = 0;
-        if (-(y * Math.sin(a) - z * Math.cos(a)) > -1) ahead = true; // could a side facing +u be seen from here?
-        if (y * Math.cos(a) + z * -Math.sin(a) > -1) above = true;
-      }
-      if (left || right || low || high || back) continue;
-      let at = g.start;
-      g.count.forEach((n, f) => {
-        if (n && !(f === 0 && !ahead) && !(f === 5 && !above)) { if (start + count !== at) { flush(); start = at; } count += n; }
-        at += n;
-      });
+/** Which stretches of ring are on the screen, nearest first, without the sides that face away. Returns [first side, how many] pairs. */
+function visible(part, isFar) {
+  const [cu, , ch, tilt] = view.cam, [lx, ly, ox, oy] = view.lens, s = Math.sin(tilt), k = Math.cos(tilt), dry = [], wet = [], N = part.groups.length, first = Math.floor(cu / CHUNK) - 1;
+  const add = (list, at, n) => { const e = list.length; if (e && list[e - 2] + list[e - 1] === at) list[e - 1] += n; else list.push(at, n); };
+  for (let j = 0; j < N; j++) {
+    const g = part.groups[mod(first + j, N)], d = mod(g.from - cu + U / 2, U) - U / 2; // distance along the ring, negative behind the camera
+    const away = Math.abs(d + CHUNK / 2);
+    if (isFar ? away <= FAR : away > FAR + CHUNK) continue; // one stretch is drawn twice, to hide the seam
+    let left = 1, right = 1, low = 1, high = 1, back = 1, ahead = false, above = false;
+    for (let i = 0; i < 8; i++) {
+      const a = (d + (i & 1 ? CHUNK : 0)) / R, r = R - (i & 2 ? H : 0), x = (i & 4 ? V : 0) - MID, sin = Math.sin(a), cos = Math.cos(a), y = R - r * cos - ch, z = -r * sin;
+      const ey = k * y + s * z, w = s * y - k * z, X = x * lx + ox * w, Y = ey * ly + oy * w; // clip space
+      if (X >= -w) left = 0; if (X <= w) right = 0; if (Y >= -w) low = 0; if (Y <= w) high = 0; if (w > 0.5) back = 0;
+      if (z * cos - y * sin > -1) ahead = true; // could a side facing +u be seen from here?
+      if (y * cos - z * sin > -1) above = true;
     }
-    flush();
+    if (left || right || low || high || back) continue;
+    let at = g.start;
+    g.count.forEach((n, f) => { if (n && !(f === 0 && !ahead) && !(f === 5 && !above)) add(f === 6 ? wet : dry, at, n); at += n; });
   }
+  return { dry, wet };
 }
-function setup() {
-  blocks = program(BLOCKS_VS, BLOCKS_FS); sky = program(SKY_VS, SKY_FS);
-  const attrs = (stride, type, c) => { gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, type, false, stride, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, stride, c); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, stride, c + 4); };
-  const buffer = (t, d, use) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, use); return b; };
-  [full, far] = [mesh(), mesh(halve(), 2)].map(({ data, index, groups }) => {
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao); buffer(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); attrs(16, gl.SHORT, 8); buffer(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
-    return { vao, groups };
+const buffer = (t, d, use = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, use); return b; };
+const attr = (i, n, type, norm, stride, at, each = 0) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, norm, stride, at); if (each) gl.vertexAttribDivisor(i, each); };
+function compile() { land = program(LAND_VS, LAND_FS); water = program(WATER_VS, WATER_FS); life = program(LIFE_VS, PLAIN_FS); crowd = program(CUBE_VS, PLAIN_FS); sky = program(SKY_VS, SKY_FS); halo = program(GLOW_VS, GLOW_FS); edges = program(SKY_VS, EDGES_FS); }
+/** The file is a list of arrays behind a JSON note that names them. */
+function unpack(file) {
+  const size = new DataView(file).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))), data = {}, up = (n) => Math.ceil(n / 4) * 4;
+  let at = 4 + up(size);
+  for (const [name, type, n] of info.arrays) { const T = { Uint8Array, Int16Array, Uint16Array, Float32Array }[type]; data[name] = new T(file, at, n); at += up(data[name].byteLength); }
+  return { info, data };
+}
+function setup({ info, data }) {
+  world = info; ({ U, V, H, STEP, STOPS, SEA, CHUNK, C, HOMES } = info); R = U / (2 * Math.PI); MID = V / 2; ARC = arcs();
+  ({ u: BU, h: BH, a: BA, b: BB, gapA, gapB } = info.BRIDGE); reach = (gapA - BA) / SPEED; across = (gapB + 1 - gapA) / SPEED;
+  inks = info.pal.map(([r, g, b, glow]) => [r << 16 | g << 8 | b, glow]);
+  const pal = new Float32Array(256); info.pal.forEach(([r, g, b, glow], i) => pal.set([r / 255, g / 255, b / 255, glow], i * 4));
+  [land, water, life, crowd, sky, halo, edges].forEach(ready);
+  // one list of corners for everything made of squares
+  const most = Math.max(...info.land.map((l) => l.quads), ...info.kinds.map((k) => k.corners / 4)), corners = new Uint32Array(most * 6);
+  for (let q = 0, i = 0, b = 0; q < most; q++, b += 4) { corners[i++] = b; corners[i++] = b + 1; corners[i++] = b + 2; corners[i++] = b; corners[i++] = b + 2; corners[i++] = b + 3; }
+  gl.bindVertexArray(order = gl.createVertexArray()); const index = buffer(gl.ELEMENT_ARRAY_BUFFER, corners);
+  parts = info.land.map(({ quads: n, groups }, i) => {
+    const place = data[`place${i}`], look = data[`look${i}`], rows = Math.ceil(n / 1024), words = new Uint32Array(rows * 2048);
+    for (let q = 0, key = 0; q < n; q++) {
+      key = (key + (place[q] | place[n + q] << 8 | place[2 * n + q] << 16 | place[3 * n + q] << 24)) >>> 0;
+      words[q * 2] = key >>> 13 & 1023 | (key >>> 7 & 63) << 10 | (key & 127) << 16 | key >>> 23 << 23; words[q * 2 + 1] = look[q] | look[n + q] << 8 | look[2 * n + q] << 16 | look[3 * n + q] << 24;
+    }
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32UI, 1024, rows, 0, gl.RG_INTEGER, gl.UNSIGNED_INT, words);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    return { tex, groups, scale: i + 1 };
   });
-  gl.bindVertexArray(moving = gl.createVertexArray()); liveBuf = buffer(gl.ARRAY_BUFFER, live, gl.DYNAMIC_DRAW); attrs(24, gl.FLOAT, 12);
-  buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(MAX * 36).map((_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]), gl.STATIC_DRAW);
-  life = program(LIFE_VS, BLOCKS_FS); halo = program(GLOW_VS, GLOW_FS);
-  for (const [kind, boxes] of Object.entries(MODELS)) {
-    if (weak && !SOLID.has(kind)) continue; // one small model, and the list of its clones
-    const verts = [], list = LIFE[kind];
-    for (const [x0, y0, z0, x1, y1, z1, color, type] of boxes) FACES.forEach(([, corners, light], f) => { if ((f === 5 && kind !== 'cloud' && !SOLID.has(kind)) || (f === 0 && SOLID.has(kind)) || (type === 2 && f !== 1)) return; for (const i of [0, 1, 2, 0, 2, 3]) { const k = corners[i], z = k[2] ? z1 : z0; verts.push(k[0] ? x1 : x0, k[1] ? y1 : y0, z, ...(color || [255, 255, 255]).map((x) => x / 255), color ? (type === 1 ? 0.5 : 0) : 1, (f === 5 && SOLID.has(kind) ? 0.45 : f === 4 ? 1 : f === 5 ? 0.62 : 0.84) * (kind === 'cloud' ? 1.25 : 0.72 + 0.28 * Math.min(1, z)), light, ((kind === 'cloud' ? 48 : 56) + f) / 255, 0); } });
-    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buffer(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
-    [[0, 3, 0], [1, 4, 12], [2, 4, 28]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, o); });
-    const buf = buffer(gl.ARRAY_BUFFER, new Float32Array(list.flat()), gl.STATIC_DRAW);
-    for (const i of [3, 4, 5]) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
-    const starts = [0]; for (let c = 1; c <= U / CHUNK; c++) { let n = starts[c - 1]; while (n < list.length && list[n][0] < c * CHUNK) n++; starts.push(n); }
-    clones[kind] = { vao, buf, size: verts.length / 11, count: list.length, starts, u: list[0][0] };
+  for (const q of [land, water]) { gl.useProgram(q.p); gl.uniform4fv(q.u['pal[0]'], pal); }
+  clones = info.kinds.filter((k) => k.solid || !weak).map((k) => { // one small model, and the list of its clones
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
+    buffer(gl.ARRAY_BUFFER, data[`pos:${k.kind}`]); attr(0, 4, gl.SHORT, false, 8, 0);
+    buffer(gl.ARRAY_BUFFER, data[`look:${k.kind}`]); attr(1, 4, gl.UNSIGNED_BYTE, true, 8, 0); attr(2, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+    const at = buffer(gl.ARRAY_BUFFER, data[`at:${k.kind}`]); attr(3, 4, gl.UNSIGNED_SHORT, false, 8, 0, 1);
+    const as = buffer(gl.ARRAY_BUFFER, data[`as:${k.kind}`]); attr(4, 4, gl.UNSIGNED_BYTE, true, 8, 0, 1); attr(5, 4, gl.UNSIGNED_BYTE, true, 8, 4, 1);
+    return { ...k, vao, at, as, from: 0 };
+  });
+  gl.bindVertexArray(moving = gl.createVertexArray()); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); liveBuf = buffer(gl.ARRAY_BUFFER, live.byteLength, gl.DYNAMIC_DRAW); attr(3, 4, gl.FLOAT, false, 32, 0, 1); attr(4, 4, gl.FLOAT, false, 32, 16, 1);
+  gl.bindVertexArray(halos = gl.createVertexArray()); buffer(gl.ARRAY_BUFFER, data.glows); attr(3, 4, gl.FLOAT, false, 32, 0, 1); attr(4, 4, gl.FLOAT, false, 32, 16, 1); halos.count = data.glows.length / 8;
+  gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  labels = naming(); faces(); $('.wall').hidden = false;
+}
+function drawLand(use) {
+  const seen = parts.map((p, i) => visible(p, i === 1)); drawn = 0;
+  gl.bindVertexArray(order);
+  for (const [q, kind] of [[land, 'dry'], [water, 'wet']]) {
+    if (!seen.some((s) => s[kind].length)) continue;
+    use(q); gl.uniform1f(q.u.rich, rich ? 1 : 0);
+    parts.forEach((p, i) => {
+      const list = seen[i][kind]; if (!list.length) return;
+      gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.uniform1f(q.u.scale, p.scale);
+      for (let j = 0; j < list.length; j += 2) { gl.drawElements(gl.TRIANGLES, list[j + 1] * 6, gl.UNSIGNED_INT, list[j] * 24); drawn += list[j + 1]; }
+    });
   }
-  gl.bindVertexArray(halos = gl.createVertexArray()); buffer(gl.ARRAY_BUFFER, new Float32Array(GLOWS.flatMap(([u, v, h, size, c, power]) => [u, v, h, size, ...c, power])), gl.STATIC_DRAW);
-  for (const i of [3, 4]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, (i - 3) * 16); gl.vertexAttribDivisor(i, 1); }
-  gl.bindVertexArray(null);
 }
 const REACH = 120;
 function drawLife() {
-  const u = life.u, some = (k, from, n) => { if (n < 1) return; gl.bindBuffer(gl.ARRAY_BUFFER, k.buf); for (const i of [3, 4, 5]) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, from * 48 + (i - 3) * 16); gl.drawArraysInstanced(gl.TRIANGLES, 0, k.size, n); drawn += (n * k.size) / 6; };
-  gl.uniform1f(u.around, U);
+  const u = life.u, set = (drift, reach, cloud) => { gl.uniform1f(u.drift, drift); gl.uniform1f(u.reach, reach); gl.uniform1f(u.cloud, cloud); };
+  const some = (k, from, n) => {
+    if (n < 1) return;
+    if (k.from !== from) { k.from = from; gl.bindBuffer(gl.ARRAY_BUFFER, k.at); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_SHORT, false, 8, from * 8); gl.bindBuffer(gl.ARRAY_BUFFER, k.as); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, from * 8); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, 8, from * 8 + 4); }
+    gl.drawElementsInstanced(gl.TRIANGLES, k.corners * 1.5, gl.UNSIGNED_INT, 0, n); drawn += (n * k.corners) / 4;
+  };
   const N = U / CHUNK, a = Math.floor(view.u / CHUNK) - 1, b = a + 2 + REACH / CHUNK; // only the clones between here and REACH
-  for (const [kind, k] of Object.entries(clones)) {
-    if (!rich && !SOLID.has(kind)) continue;
-    gl.bindVertexArray(k.vao);
-    if (kind === 'cloud') { gl.uniform1f(u.drift, clock * 0.9); gl.uniform1f(u.reach, 1000); some(k, 0, k.count); continue; }
-    if (SOLID.has(kind)) { const d = mod(k.u - view.u + 60, U) - 60; if (d > -25 && d < (weak ? 85 : 190)) { gl.uniform1f(u.drift, 0); gl.uniform1f(u.reach, 1000); some(k, 0, 1); } continue; }
-    gl.uniform1f(u.drift, 0); gl.uniform1f(u.reach, REACH);
-    const from = mod(a, N), to = from + b - a;
+  gl.uniform1f(u.around, U); set(0, 1000, 0);
+  for (const k of clones) if (k.solid) { const d = mod(k.u - view.u + 60, U) - 60; if (d > -25 && d < (weak ? 85 : 190)) { gl.bindVertexArray(k.vao); some(k, 0, 1); } }
+  if (!rich) return;
+  set(0, REACH, 0);
+  for (const k of clones) if (k.starts) {
+    gl.bindVertexArray(k.vao); const from = mod(a, N), to = from + b - a;
     some(k, k.starts[from], k.starts[Math.min(to, N)] - k.starts[from]);
     if (to > N) some(k, 0, k.starts[to - N]);
   }
+  const cloud = clones.find((k) => k.kind === 'cloud'); set(clock * 0.9, 1000, 1); gl.bindVertexArray(cloud.vao); some(cloud, 0, cloud.count);
 }
 function drawGlow(day) {
   gl.useProgram(halo.p); const u = halo.u;
   gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform1f(u.R, R); gl.uniform1f(u.time, clock); gl.uniform1f(u.around, U); gl.uniform1f(u.night, day.stars);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-  gl.bindVertexArray(halos); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, GLOWS.length);
+  gl.bindVertexArray(halos); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, halos.count);
   gl.depthMask(true); gl.disable(gl.BLEND);
+}
+function draw(day) {
+  const near = (k, r = 0.95) => Math.abs(view.pos - k) < r;
+  cubes = 0;
+  boats(clock); if (near(2)) smoke(clock);
+  if (near(0)) birds(clock); if (near(1)) bridge(); if (near(4)) { skiers(clock); snowfall(clock); } if (near(7)) { fireflies(clock); for (let i = 0; i < 24; i++) { const a = clock * 0.22 + (i / 24) * Math.PI * 2; cube(spot(7) + 1, MID + 0.5 + Math.cos(a) * 15.6, world.GATE.h + 0.2 + Math.sin(a) * 15.6, 0.55, C.beam); } }
+  if (paper) gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to);
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+  const use = ({ p, u }) => {
+    gl.useProgram(p); gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform3fv(u.top, day.top); gl.uniform3fv(u.low, day.low);
+    gl.uniform1f(u.R, R); gl.uniform1f(u.glow, day.stars); gl.uniform1f(u.time, clock); gl.uniform3fv(u.sun, day.sun); gl.uniform3fv(u.amb, day.amb);
+  };
+  drawLand(use);
+  if (cubes) { use(crowd); gl.bindVertexArray(moving); gl.bindBuffer(gl.ARRAY_BUFFER, liveBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, cubes * 8); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_INT, 0, cubes); }
+  use(life); drawLife();
+  use(sky); gl.uniform1f(sky.u.stars, day.stars); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); // last, so that only the open sky is worked out
+  if (rich) drawGlow(day);
+  if (!paper) return;
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(edges.p); gl.uniform2f(edges.u.px, 1 / canvas.width, 1 / canvas.height); gl.bindTexture(gl.TEXTURE_2D, paper.pic); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST);
+}
+
+/* ---------- when to draw: always while the ring turns, gently while you look around, and not at all once you just read ---------- */
+const REST = 12000; // after this long without a move, a touch or a key, the world slows down and stops
+let awake = 0, pace = 1, slow = 0, tries = [0, 0], before = null;
+function stir() { awake = performance.now() + REST; wake(); }
+/** Too slow to follow? Try a lighter picture. If that changes nothing, it was the screen's own rhythm (a battery saver), so go back. */
+function keepUp(took) {
+  if (took > 500 || slow < 0) return;
+  tries[0] += took; tries[1]++; slow = took > 24 ? slow + 1 : Math.max(0, slow - 1);
+  if (slow <= 20) return;
+  const mean = tries[0] / tries[1]; slow = 0; tries = [0, 0];
+  if (before && mean > before.mean * 0.85) { ({ sharp, rich } = before); slow = -1; } // give up: this is how fast it goes
+  else { before = { mean, sharp, rich }; if (sharp > 0.5) sharp = Math.max(0.5, sharp - 0.2); else if (rich) rich = false; else slow = -1; }
+  measure();
 }
 function frame(now) {
   raf = 0;
-  const goal = target(), moves = Math.abs(goal - view.pos) > 0.0004 || Math.abs(view.speed) > 0.002;
+  const goal = target(), moves = Math.abs(goal - view.pos) > 0.0004 || Math.abs(view.speed) > 0.002, busy = deploy && clock < deploy.open + 6;
   // while you read, only small things move: 30 frames a second is plenty
   if (!moves && !deploy && now - last < 30) { wake(); return; }
   const took = now - last, dt = Math.min(0.05, took / 1000); last = now;
-  slow = moves && took > 24 && took < 500 ? slow + 1 : moves ? Math.max(0, slow - 1) : slow;
-  if (slow > 20 && sharp > 0.5) { sharp = Math.max(0.5, sharp - 0.2); slow = 0; measure(); } else if (slow > 20) { rich = false; slow = 0; } // still too much: leave out the small things
+  if (moves) keepUp(took);
   if (still.matches || !moves) { view.pos = still.matches ? Math.round(goal) : goal; view.speed = 0; }
   else { // a soft spring without bounce: it eases in as well as out, so wheel steps blend together
     const w = 5, t = Math.min(0.12, took / 1000), x = view.pos - goal, c = view.speed + w * x, f = Math.exp(-w * t);
     view.pos = Math.min(STOPS - 1, Math.max(0, goal + (x + c * t) * f)); view.speed = (view.speed - w * c * t) * f;
   }
-  if (!still.matches || deploy) clock += dt;
-  const day = aim(), near = (k, r = 0.95) => Math.abs(view.pos - k) < r;
-  cubes = 0;
-  boats(clock); if (near(2)) smoke(clock);
-  if (near(0)) birds(clock); if (near(1)) bridge(); if (near(4)) { skiers(clock); snowfall(clock); } if (near(7)) { fireflies(clock); for (let i = 0; i < 24; i++) { const a = clock * 0.22 + (i / 24) * Math.PI * 2; cube(spot(7) + 1, MID + 0.5 + Math.cos(a) * 15.6, GATE.h + 0.2 + Math.sin(a) * 15.6, 0.55, C.beam); } }
-  gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
-  const set = ({ p, u }) => { gl.useProgram(p); gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform3fv(u.top, day.top); gl.uniform3fv(u.low, day.low); };
-  gl.disable(gl.DEPTH_TEST); set(sky); gl.uniform1f(sky.u.stars, day.stars); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.enable(gl.DEPTH_TEST);
-  const light = (q) => { set(q); gl.uniform1f(q.u.R, R); gl.uniform1f(q.u.glow, day.stars); gl.uniform1f(q.u.time, clock); gl.uniform1f(q.u.rich, rich ? 1 : 0); gl.uniform3fv(q.u.sun, day.sun); gl.uniform3fv(q.u.amb, day.amb); };
-  light(blocks);
-  drawLand();
-  if (cubes) { gl.bindBuffer(gl.ARRAY_BUFFER, liveBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lb, 0, cubes * 24 * 24); gl.bindVertexArray(moving); gl.drawElements(gl.TRIANGLES, cubes * 36, gl.UNSIGNED_SHORT, 0); }
-  light(life); drawLife(); if (rich) drawGlow(day);
-  place();
-  if (!still.matches || deploy && clock < deploy.open + 6) wake();
+  const quiet = !busy && (still.matches || now > awake || $('dialog[open]'));
+  pace = still.matches ? (busy ? 1 : 0) : clamp(pace + (quiet ? -dt / 1.2 : dt / 0.4));
+  clock += dt * pace * pace * (3 - 2 * pace); // everything slows down together, like a breath held
+  draw(aim()); place();
+  if (canvas.style.opacity !== '1') canvas.style.opacity = 1;
+  if (moves || pace > 0 || busy) wake();
 }
-function wake() { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }
+function wake() { if (world && !raf && !document.hidden) raf = requestAnimationFrame(frame); }
 
 /* ---------- screenshots: a house opens its dashboard ---------- */
 const CY = 'Real interface, demo data.';
 const SHOTS = {
-  cyedin: [['etudiant', 'Students', 'Applications, the current internship and its three signatures.'], ['entreprise', 'Companies', 'Offers to publish, candidates to accept or refuse.'], ['admin', 'Admins', 'Every account and offer, with new companies to approve.'], ['tuteur', 'Tutors', 'The students they follow, and the agreements left to sign.'], ['jury', 'Juries', 'Internship files to read and approve.']]
+  cyedin: [...[['etudiant', 'Students', 'Applications, the current internship and its three signatures.'], ['entreprise', 'Companies', 'Offers to publish, candidates to accept or refuse.'], ['admin', 'Admins', 'Every account and offer, with new companies to approve.'], ['tuteur', 'Tutors', 'The students they follow, and the agreements left to sign.'], ['jury', 'Juries', 'Internship files to read and approve.']]
     .map(([file, name, text]) => ({ src: `assets/cyedin-${file}.webp`, w: 1600, h: 1000, name, text: `${text} ${CY}` })),
-  yoddit: [{ src: 'assets/yoddit-grafana.webp', w: 1560, h: 913, name: 'Yoddit in production', text: 'The Grafana dashboard I built, during a load spike: the backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.' }],
+    { src: 'assets/cyedin-import.webp', w: 798, h: 550, name: 'Accounts from a file', text: `Four lines are ready, three are refused, each with its reason. ${CY}` }],
+  yoddit: [
+    { src: 'assets/yoddit-grafana.webp', w: 1560, h: 913, name: 'Yoddit in production', text: 'The Grafana dashboard I built, during a load spike: the backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.' },
+    { src: 'assets/yoddit-app.webp', w: 1240, h: 1050, name: 'The app', text: 'The feed as a visitor sees it, running on my computer with demo posts.' },
+    { src: 'assets/yoddit-trace.webp', w: 909, h: 495, name: 'One slow request', text: 'Near the limit of one server, this page took 1.37 seconds. More than half of it, 773 ms, went into opening a database connection.' },
+    { src: 'assets/yoddit-scaling.webp', w: 1557, h: 311, name: 'Scaling up', text: 'Left, the number of pods. Right, the requests per second that decide it.' }],
   faces: [{ src: 'assets/faces-app.webp', w: 1842, h: 1120, name: 'The app', text: 'Drop in a photo, and it names the closest person it knows, or says it knows nobody like that.' }],
+  snow: [{ src: 'assets/samedis-files.webp', w: 940, h: 720, name: 'Three files in', text: 'Children, instructors, and who signed up for this Saturday. Real interface, invented people.' }, { src: 'assets/samedis-history.webp', w: 940, h: 490, name: 'Every trip is kept', text: 'Four files for each Saturday, with a search field above.' }],
 };
 const box = $('#shot'); let set = [], shown = 0;
 function show(i) {
@@ -359,14 +484,16 @@ function show(i) {
   $('#shot h2').textContent = s.name; $('#shot-text').textContent = s.text; $('#shot nav').hidden = set.length < 2; $('#shot-n').textContent = `${shown + 1} of ${set.length}`;
 }
 function openShot(name, i = 0) { set = SHOTS[name]; show(i); box.showModal(); }
+$$('[data-deck]').forEach((b) => b.addEventListener('click', () => { const d = $(`#${b.dataset.deck}-deck`); d.showModal(); d.querySelector('.deck__panels').scrollTop = 0; }));
 $$('[data-shot]').forEach((b) => b.addEventListener('click', () => { const [name, i] = b.dataset.shot.split(':'); openShot(name, +i || 0); }));
+$$('.deck').forEach((d) => d.addEventListener('close', () => d.querySelector('video')?.pause()));
 $$('[data-step]').forEach((b) => b.addEventListener('click', () => show(shown + +b.dataset.step)));
 box.addEventListener('keydown', (e) => { if (set.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) show(shown + (e.key === 'ArrowRight' ? 1 : -1)); });
 box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
-STONES.forEach((s, i) => { const g = $('#strip').getContext('2d'), p = g.createImageData(28, 30); [...s].forEach((c, k) => { const q = parseInt(c, 16) / 15; p.data.set([58 + q * 190, 44 + q * 178, 34 + q * 142, 255], k * 4); }); g.putImageData(p, i * 30, 0); });
+const faces = () => world.STONES.forEach((s, i) => { const g = $('#strip').getContext('2d'), p = g.createImageData(28, 30), big = $(`[data-stone='${i}']`); [...s].forEach((c, k) => { const q = parseInt(c, 16) / 15; p.data.set([58 + q * 190, 44 + q * 178, 34 + q * 142, 255], k * 4); }); g.putImageData(p, i * 30, 0); big.getContext('2d').putImageData(p, 0, 0); });
 /** Which house is under the pointer? */
 function houseAt(e) {
-  if (!gl || Math.abs(view.pos - 2) > 0.12 || e.target.closest('.plate, a, button, dialog')) return -1;
+  if (!world || Math.abs(view.pos - 2) > 0.12 || e.target.closest('.plate, a, button, dialog')) return -1;
   let best = -1, near = Infinity;
   HOMES.forEach(({ u, v, g, tall }, i) => {
     const [x0, y0] = project(u, v - 4, g + tall + 7), [x1, y1, z] = project(u, v + 5, g);
@@ -375,12 +502,18 @@ function houseAt(e) {
   return best;
 }
 const shotOf = (i) => SHOTS.cyedin.findIndex((s) => s.name === HOMES[i].name);
-document.addEventListener('click', (e) => { const i = box.open ? -1 : houseAt(e); if (i >= 0) openShot('cyedin', shotOf(i)); });
-document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') document.body.style.cursor = !box.open && houseAt(e) >= 0 ? 'pointer' : ''; }, { passive: true });
+document.addEventListener('click', (e) => { const i = $('dialog[open]') ? -1 : houseAt(e); if (i >= 0) openShot('cyedin', shotOf(i)); });
+document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') document.body.style.cursor = !$('dialog[open]') && houseAt(e) >= 0 ? 'pointer' : ''; }, { passive: true });
 
-if (gl) {
-  setup(); measure(); view.pos = target();
-  addEventListener('resize', () => { measure(); wake(); }); addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
-  document.fonts?.ready.then(() => { measure(); wake(); });
-  wake();
-} else document.body.style.background = 'linear-gradient(#2E5673, #101B22)'; // no WebGL: the text still reads
+async function begin() {
+  compile();
+  const file = await (await fetch('world.bin')).arrayBuffer();
+  setup(unpack(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+  measure(); view.pos = target();
+  addEventListener('resize', () => { measure(); stir(); }); document.addEventListener('visibilitychange', stir);
+  for (const e of ['scroll', 'pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive: true });
+  $$('dialog').forEach((d) => d.addEventListener('close', () => { if (!$('dialog[open]')) stir(); }));
+  document.fonts?.ready.then(() => { measure(); stir(); });
+  stir();
+}
+if (gl && window.DecompressionStream) begin().catch((e) => console.error('The world could not be loaded:', e)); // without it, the text still reads on the plain sky

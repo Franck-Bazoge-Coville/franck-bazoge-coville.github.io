@@ -214,49 +214,39 @@ function halve() {
   }
   return out;
 }
-/** Triangles grouped by stretch of ring, then by direction, so whole groups can be skipped while drawing. */
+/** Every visible side of every block, 8 bytes each, grouped by stretch of ring, then by direction, so whole groups can be skipped while drawing. The tops of the water come last: they have their own shader. */
 function mesh(g = grid, s = 1) {
-  const W = U / s, D = V / s, T = H / s, size = CHUNK / s, groups = [];
+  const W = U / s, D = V / s, T = H / s, size = CHUNK / s, groups = [], quads = [];
   const get = (u, v, h) => (h < 0 ? 1 : v < 0 || v >= D || h >= T ? 0 : g[(mod(u, W) * D + v) * T + h]);
-  let room = 1 << 16, data = new ArrayBuffer(room * 64), i16 = new Int16Array(data), u8 = new Uint8Array(data), index = new Uint32Array(room * 6), q = 0;
-  const grow = () => { room *= 2; const d = new ArrayBuffer(room * 64); new Uint8Array(d).set(u8); data = d; i16 = new Int16Array(d); u8 = new Uint8Array(d); const x = new Uint32Array(room * 6); x.set(index); index = x; };
-  const ao = [0, 0, 0, 0], AO = [112, 165, 212, 255];
   for (let c0 = 0; c0 < W; c0 += size) {
-    const faces = [[], [], [], [], [], []];
+    const faces = [[], [], [], [], [], [], []], group = { from: c0 * s, start: quads.length / 2, count: [] };
     for (let u = c0; u < c0 + size; u++) for (let v = 0; v < D; v++) for (let h = 0; h < T; h++) {
-      if (!g[(u * D + v) * T + h]) continue;
+      const c = g[(u * D + v) * T + h]; if (!c) continue;
       for (let f = 0; f < 6; f++) {
         const n = FACES[f][0];
         if ((f === 2 && v === D - 1) || (f === 3 && v === 0) || (f === 5 && h === 0)) continue; // the outside of the ring is never seen
-        if (!get(u + n[0], v + n[1], h + n[2])) faces[f].push(u, v, h);
+        if (!get(u + n[0], v + n[1], h + n[2])) faces[f === 4 && c === C.water ? 6 : f].push(u, v, h);
       }
     }
-    const group = { from: c0 * s, start: q * 6, count: [] };
-    faces.forEach((list, f) => {
-      const [n, corners, sun] = FACES[f], a1 = n[0] ? 1 : 0, a2 = n[2] ? 1 : 2;
-      group.count.push((list.length / 3) * 6);
+    faces.forEach((list, kind) => {
+      const f = kind === 6 ? 4 : kind, [n, corners, sun] = FACES[f], a1 = n[0] ? 1 : 0, a2 = n[2] ? 1 : 2;
+      group.count.push(list.length / 3);
       for (let j = 0; j < list.length; j += 3) {
-        if (q === room) grow();
-        const u = list[j], v = list[j + 1], h = list[j + 2], p = pal[g[(u * D + v) * T + h]], tint = p[3] ? 1 : 0.93 + hash(u, v, h) * 0.12;
-        let lit = sun; // a ray towards the sun: up, back towards the camera, and from the left
+        const u = list[j], v = list[j + 1], h = list[j + 2], c = g[(u * D + v) * T + h];
+        let lit = sun ? 1 : 0, ao = 0; // a ray towards the sun: up, back towards the camera, and from the left
         if (sun) for (let k = 1; k < 34 / s; k++) { const z = Math.floor(h + 0.5 + n[2] * 0.6 + k * 0.8); if (z >= T) break; if (get(Math.floor(u + 0.5 + n[0] * 0.6 - k * 0.55), Math.floor(v + 0.5 + n[1] * 0.6 - k * 0.5), z)) { lit = 0; break; } }
         for (let i = 0; i < 4; i++) {
           const k = corners[i], e1 = [0, 0, 0], e2 = [0, 0, 0]; e1[a1] = k[a1] ? 1 : -1; e2[a2] = k[a2] ? 1 : -1;
           const x = u + n[0], y = v + n[1], z = h + n[2];
           const a = get(x + e1[0], y + e1[1], z + e1[2]) ? 1 : 0, b = get(x + e2[0], y + e2[1], z + e2[2]) ? 1 : 0;
-          ao[i] = a && b ? 0 : 3 - a - b - (get(x + e1[0] + e2[0], y + e1[1] + e2[1], z + e1[2] + e2[2]) ? 1 : 0);
-          const o = (q * 4 + i) * 16;
-          i16[o / 2] = (u + k[0]) * s; i16[o / 2 + 1] = (v + k[1]) * s; i16[o / 2 + 2] = (h + k[2]) * s;
-          u8[o + 8] = Math.min(255, p[0] * tint); u8[o + 9] = Math.min(255, p[1] * tint); u8[o + 10] = Math.min(255, p[2] * tint);
-          u8[o + 11] = p[3] * 255; u8[o + 12] = AO[ao[i]] * (f === 4 ? 1 : f === 5 ? 0.5 : 0.8); u8[o + 13] = lit * 255; u8[o + 14] = f + (g[(u * D + v) * T + h] === C.water ? 8 : 0);
-          u8[o + 15] = lamp[(mod((u + n[0]) * s, U) * V + Math.max(0, Math.min(V - 1, (v + n[1]) * s))) * H + Math.min(H - 1, Math.max(0, (h + n[2]) * s))];
+          ao |= (a && b ? 0 : 3 - a - b - (get(x + e1[0] + e2[0], y + e1[1] + e2[1], z + e1[2] + e2[2]) ? 1 : 0)) << (i * 2);
         }
-        const b = q * 4, r = ao[0] + ao[2] < ao[1] + ao[3] ? 1 : 0;
-        index.set([b + r, b + 1 + r, b + 2 + r, b + r, b + 2 + r, b + ((3 + r) % 4)], q * 6);
-        q++;
+        const glow = lamp[(mod((u + n[0]) * s, U) * V + Math.max(0, Math.min(V - 1, (v + n[1]) * s))) * H + Math.min(H - 1, Math.max(0, (h + n[2]) * s))];
+        const tint = pal[c][3] ? 32 : Math.round((0.93 + hash(u, v, h) * 0.12 - 0.93) / 0.12 * 63); // each block a little lighter or darker (32: none, about)
+        quads.push((u | v << 10 | h << 16 | f << 23 | lit << 26) >>> 0, (c | ao << 6 | glow << 14 | tint << 22) >>> 0);
       }
     });
     groups.push(group);
   }
-  return { data: u8.subarray(0, q * 64), index: index.subarray(0, q * 6), groups };
+  return { quads: new Uint32Array(quads), groups };
 }
