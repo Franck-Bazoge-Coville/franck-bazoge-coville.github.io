@@ -10,12 +10,13 @@ My portfolio, as a small world made of blocks on the inside of a ring. Plain HTM
 |---|---|
 | `public/index.html` | All the text, with the detail panels of each project, and the styles |
 | `public/ring.js` | Light, water, camera, moving things, screenshots |
+| `public/ultra.js` | The highest picture level: sun shadows, reflections, coloured lamplight, bloom, finer blocks |
 | `public/world.bin` | The finished world, made by `world/bake.mjs` |
 | `world/world.js` | The land and the landmarks, block by block, and their visible sides |
 | `world/life.js` | Plants, lanterns and clouds: small models, each cloned many times |
 | `world/landmarks.js` | Details smaller than a block, including the real eigenfaces |
 
-Computers without a graphics card get a lighter world. While you read, only the parts of the picture that move are drawn again. After 8 seconds without a move, or while a window is open, the world stops and costs nothing. With "reduce motion" on, nothing moves by itself.
+The picture has levels, chosen by itself. Every visit starts on the normal one. If the computer has power to spare (a few ultra pictures are timed out of sight), it fades up to ultra after about three seconds; if scrolling is slow, it steps down. Phones stay on the normal level. To compare: `?quality=ultra` or `?quality=max` after the address. Computers without a graphics card get a lighter world. While you read, only the parts of the picture that move are drawn again. After 8 seconds without a move, or while a window is open, the world stops and costs nothing. With "reduce motion" on, nothing moves by itself.
 
 The numbers are measured: 12 of 3,146 requests lost before the deploy fix, 0 of 3,111 after. The CYedin screenshots show the real app with demo data, like those of Yoddit and Samedis Neige (every child in them is invented).
 The eigenfaces come from the Java app; no photo of a person is published here.
