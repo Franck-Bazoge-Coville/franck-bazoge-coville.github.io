@@ -74,7 +74,7 @@ dialog { max-width: none; max-height: none; padding: 0; color: var(--ink); backg
 .deck { width: 100vw; height: 100dvh; overflow: hidden; } .deck[open] { display: flex; flex-direction: column; }
 .deck__head { flex: none; width: 100%; max-width: calc(1360px + 2 * var(--pad)); margin: 0 auto; padding: 24px var(--pad) 18px; display: flex; justify-content: space-between; align-items: center; gap: 24px; } .deck__head button { color: var(--plate); background: var(--beam); } .deck__head button:hover { background: #C4EEFF; }
 .deck__panels { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-color: #4C8FC0 transparent; display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: max-content; gap: 20px; padding: 2px max(var(--pad), (100vw - 1360px) / 2) 48px; }
-main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]) :is(main, .top, .label) { opacity: 0 !important; } /* the card gives way to its details */
+main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]:not(.closing)) :is(main, .top, .label) { opacity: 0 !important; } body:has(.deck.closing) :is(main, .top, .label) { transition-delay: 240ms; } /* the card gives way to its details */
 .panel { grid-column: span 4; padding: 28px 30px 30px; } .w5 { grid-column: span 5; } .w6 { grid-column: span 6; } .w7 { grid-column: span 7; } .w8 { grid-column: span 8; } .w12 { grid-column: span 12; }
 .panel h3 { font-size: 23px; line-height: 28px; font-weight: 650; font-stretch: 106%; } .panel p, .panel li, .panel td, .panel th { font-size: 17px; line-height: 26px; } .panel h3 + *, .panel p + p, .panel p + ul { margin-top: 12px; }
 .panel figure { margin: 0; } .panel .see { display: block; width: 100%; min-height: 0; padding: 0; margin-top: 18px; background: none; clip-path: none; } .see img, .panel video { display: block; width: 100%; height: auto; } .panel video { margin-top: 18px; background: #06203F; } .see:hover img { filter: brightness(1.08); } .see:focus-visible { outline-offset: 3px; }
@@ -92,6 +92,10 @@ main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]) :is(main
 @media (prefers-reduced-motion: no-preference) { /* each panel is projected in turn: first a line of light, then the picture */
   .deck[open] .panel { animation: project 420ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms); } .shot[open] { animation: project 300ms cubic-bezier(.16, 1, .3, 1); }
   @keyframes project { from { opacity: 0; transform: scaleY(.02); filter: brightness(3); } 45% { opacity: 1; filter: brightness(1.7); } }
+  /* closing is the same film played backwards: the last panel goes first (--o, set in ring.js) */
+  .closing { pointer-events: none; } .deck.closing .panel { animation: none; } .deck.closing .panel.seen { animation: fold 280ms cubic-bezier(.45, .1, .85, .5) forwards; animation-delay: calc(var(--o) * 45ms); } .shot.closing { animation: fold 200ms cubic-bezier(.45, .1, .85, .5) forwards; }
+  .deck.closing .deck__head { animation: out 200ms ease-in forwards; } .closing::backdrop { animation: out 300ms ease-in forwards; } .deck.closing::backdrop { animation-delay: 140ms; }
+  @keyframes fold { 55% { opacity: 1; filter: brightness(1.7); } to { opacity: 0; transform: scaleY(.02); filter: brightness(3); } } @keyframes out { to { opacity: 0; } }
 }
 #strip { display: none; }
 .label { position: fixed; z-index: 1; left: 0; top: 0; padding: 1px 9px; font-size: 15px; line-height: 24px; font-weight: 600; white-space: nowrap; background: rgba(8, 46, 112, .82); box-shadow: inset 0 0 0 1px rgba(143, 220, 255, .55); opacity: 0; transition: opacity 200ms; pointer-events: none; }

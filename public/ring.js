@@ -484,12 +484,25 @@ function show(i) {
   $('#shot h2').textContent = s.name; $('#shot-text').textContent = s.text; $('#shot nav').hidden = set.length < 2; $('#shot-n').textContent = `${shown + 1} of ${set.length}`;
 }
 function openShot(name, i = 0) { set = SHOTS[name]; show(i); box.showModal(); }
+/** Close a window, once its panels have folded away. Without animations (reduced motion) it closes at once. */
+async function fold(d) {
+  if (!d.open || d.classList.contains('closing')) return;
+  const panels = [...d.querySelectorAll('.panel')], seen = panels.filter((p) => { const r = p.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }); // no waiting for the ones out of sight
+  panels.forEach((p) => p.classList.toggle('seen', seen.includes(p))); seen.reverse().forEach((p, i) => p.style.setProperty('--o', i));
+  d.classList.add('closing');
+  await Promise.race([Promise.allSettled(d.getAnimations({ subtree: true }).map((a) => a.finished)), new Promise((r) => setTimeout(r, 700))]); // a slow computer doesn't make you wait
+  if (d.classList.contains('closing')) d.close();
+}
+$$('dialog').forEach((d) => {
+  d.addEventListener('submit', (e) => { e.preventDefault(); fold(d); }); d.addEventListener('cancel', (e) => { e.preventDefault(); fold(d); }); // the Close button, then Escape
+  d.addEventListener('close', () => d.classList.remove('closing'));
+});
 $$('[data-deck]').forEach((b) => b.addEventListener('click', () => { const d = $(`#${b.dataset.deck}-deck`); d.showModal(); d.querySelector('.deck__panels').scrollTop = 0; }));
 $$('[data-shot]').forEach((b) => b.addEventListener('click', () => { const [name, i] = b.dataset.shot.split(':'); openShot(name, +i || 0); }));
 $$('.deck').forEach((d) => d.addEventListener('close', () => d.querySelector('video')?.pause()));
 $$('[data-step]').forEach((b) => b.addEventListener('click', () => show(shown + +b.dataset.step)));
 box.addEventListener('keydown', (e) => { if (set.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) show(shown + (e.key === 'ArrowRight' ? 1 : -1)); });
-box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+box.addEventListener('click', (e) => { if (e.target === box) fold(box); });
 const faces = () => world.STONES.forEach((s, i) => { const g = $('#strip').getContext('2d'), p = g.createImageData(28, 30), big = $(`[data-stone='${i}']`); [...s].forEach((c, k) => { const q = parseInt(c, 16) / 15; p.data.set([58 + q * 190, 44 + q * 178, 34 + q * 142, 255], k * 4); }); g.putImageData(p, i * 30, 0); big.getContext('2d').putImageData(p, 0, 0); });
 /** Which house is under the pointer? */
 function houseAt(e) {
