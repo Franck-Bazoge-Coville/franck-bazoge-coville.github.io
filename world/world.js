@@ -146,11 +146,11 @@ for (let i = 1; i < 9; i++) { const k = i / 9, s = i % 2 ? 4 : -4, u = runU(k), 
 for (const [du, v] of [[-22, 10], [-14, 42], [-26, 40], [-8, 8], [-18, 45], [-30, 13]]) pine(PEAK.u + du, v, 9 + (v % 4), C.pine, C.pine2, C.snow);
 
 /* ---------- 5. Security labs: a fort, and one glowing block per piece of work ---------- */
-const TOWERS = [[12, 17, C.t1, C.t1b], [13, 26, C.t2, C.t2b], [39, 35, C.t3, C.t3b]].map(([n, v, a, b]) => {
+const TOWERS = [[14, 17, C.t1, C.t1b], [15, 26, C.t2, C.t2b], [39, 35, C.t3, C.t3b]].map(([n, v, a, b]) => {
   const u = spot(5) + 2;
   fill(u - 4, u + 4, v - 4, v + 4, 3, 11, C.dark);
   for (let k = 0; k < n; k++) fill(u - 2, u + 2, v - 2, v + 2, 12 + k, 12 + k, k % 2 ? a : b);
-  shine(u - 3, v, 12 + n / 2, 9 + n / 3, [[1, 0.7, 0.3], [0.4, 0.9, 0.75], [1, 0.45, 0.55]][n === 12 ? 0 : n === 13 ? 1 : 2], 0.5, 10);
+  shine(u - 3, v, 12 + n / 2, 9 + n / 3, [[1, 0.7, 0.3], [0.4, 0.9, 0.75], [1, 0.45, 0.55]][n === 14 ? 0 : n === 15 ? 1 : 2], 0.5, 10);
   return { name: String(n), u: u - 3, v, h: 12 + n + 3 };
 });
 {

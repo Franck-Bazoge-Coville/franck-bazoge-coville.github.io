@@ -634,11 +634,11 @@ const SHOTS = {
     .map(([file, name, text]) => ({ src: `assets/cyedin-${file}.webp`, w: 1600, h: 1000, name, text: `${text} ${CY}` })),
     { src: 'assets/cyedin-import.webp', w: 798, h: 550, name: 'Accounts from a file', text: `Four lines are ready, three are refused, each with its reason. ${CY}` }],
   yoddit: [
-    { src: 'assets/yoddit-grafana.webp', w: 1560, h: 913, name: 'Yoddit in production', text: 'The Grafana dashboard I built, during a load spike: the backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.' },
+    { src: 'assets/yoddit-grafana.webp', w: 1560, h: 913, name: 'Yoddit in production', text: 'Grafana during a load spike: the backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.' },
     { src: 'assets/yoddit-app.webp', w: 1240, h: 1050, name: 'The app', text: 'The feed as a visitor sees it, running on my computer with demo posts.' },
     { src: 'assets/yoddit-trace.webp', w: 909, h: 495, name: 'One slow request', text: 'Near the limit of one server, this page took 1.37 seconds. More than half of it, 773 ms, went into opening a database connection.' },
     { src: 'assets/yoddit-scaling.webp', w: 1557, h: 311, name: 'Scaling up', text: 'Left, the number of pods. Right, the requests per second that decide it.' }],
-  faces: [{ src: 'assets/faces-app.webp', w: 1842, h: 1120, name: 'The app', text: 'Drop in a photo, and it names the closest person it knows, or says it knows nobody like that.' }],
+  faces: [{ src: 'assets/faces-app.webp', w: 1842, h: 1036, name: 'The app', text: 'Drop in a photo, and it names the closest person it knows, or says it knows nobody like that.' }],
   snow: [{ src: 'assets/samedis-files.webp', w: 940, h: 720, name: 'Three files in', text: 'Children, instructors, and who signed up for this Saturday. Real interface, invented people.' }, { src: 'assets/samedis-history.webp', w: 940, h: 490, name: 'Every trip is kept', text: 'Four files for each Saturday, with a search field above.' }],
 };
 const box = $('#shot'); let set = [], shown = 0;
