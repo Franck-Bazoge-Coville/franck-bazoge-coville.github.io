@@ -3,20 +3,21 @@
 My portfolio, as a small world made of blocks on the inside of a ring. Plain HTML, CSS and WebGL2: no framework, no libraries.
 
 - Try it locally: `python3 -m http.server -d public`, then open http://localhost:8000
-- After a change in `world/`, run `node world/bake.mjs` (about 8 seconds). It rebuilds `public/world.bin`, so visitors download a finished world instead of building it. Nothing else needs a build.
+- After a change in `world/`, run `node world/bake.mjs` (about 40 seconds, most of it for tracing light). It rebuilds `public/world.bin` and `public/ultra.bin`, so visitors download a finished world instead of building it. Nothing else needs a build.
 - Every push to `main` publishes the `public/` folder to GitHub Pages (`.github/workflows/deploy.yml`).
 
 | File | What it holds |
 |---|---|
 | `public/index.html` | All the text, with the detail panels of each project, and the styles |
 | `public/ring.js` | Light, water, camera, moving things, screenshots |
-| `public/ultra.js` | The highest picture level: sun shadows, reflections, coloured lamplight, bloom, finer blocks |
+| `public/ultra.js` | The highest picture level: its own materials, a sun that moves as you scroll, shadows, reflections, bloom |
+| `public/ultra.bin` | Light traced beforehand and the pieces on the ring walls (`world/trim.js`), only downloaded for ultra |
 | `public/world.bin` | The finished world, made by `world/bake.mjs` |
 | `world/world.js` | The land and the landmarks, block by block, and their visible sides |
 | `world/life.js` | Plants, lanterns and clouds: small models, each cloned many times |
 | `world/landmarks.js` | Details smaller than a block, including the real eigenfaces |
 
-The picture has levels, chosen by itself. Every visit starts on the normal one. If the computer has power to spare (a few ultra pictures are timed out of sight), it fades up to ultra after about three seconds; if scrolling is slow, it steps down. Phones stay on the normal level. To compare: `?quality=ultra` or `?quality=max` after the address. Computers without a graphics card get a lighter world. While you read, only the parts of the picture that move are drawn again. After 8 seconds without a move, or while a window is open, the world stops and costs nothing. With "reduce motion" on, nothing moves by itself.
+The picture has levels, chosen by itself. Every visit starts on the normal one. If the computer has power to spare (a few ultra pictures are timed out of sight), it fades up to ultra after about six seconds. Ultra draws a little smaller while you scroll, and at full size when you stop; if scrolling is slow, it steps down. Phones stay on the normal level. To compare: `?quality=ultra` or `?quality=max` after the address. Computers without a graphics card get a lighter world. While you read, only the parts of the picture that move are drawn again. After 8 seconds without a move, or while a window is open, the world stops and costs nothing. With "reduce motion" on, nothing moves by itself.
 
 The numbers are measured: 12 of 3,146 requests lost before the deploy fix, 0 of 3,111 after. The CYedin screenshots show the real app with demo data, like those of Yoddit and Samedis Neige (every child in them is invented).
 The eigenfaces come from the Java app; no photo of a person is published here.

@@ -399,7 +399,8 @@ function drawLand(use, what) {
       for (let j = 0; j < list.length; j += 2) { gl.drawElements(gl.TRIANGLES, list[j + 1] * 6, gl.UNSIGNED_INT, list[j] * 24); drawn += list[j + 1]; }
     });
   }
-  gl.disable(gl.CULL_FACE); return seen;
+  gl.disable(gl.CULL_FACE); if (fine && what & 1) ultra.walls(use);
+  return seen;
 }
 let REACH = 120;
 function drawLife(use, what) {
@@ -451,8 +452,8 @@ function draw(day, moves = true) {
   if (fine) ultra.extras(clock, near);
   gl.enable(gl.DEPTH_TEST);
   if (!moves) { rest(use, day); return; }
-  clouds = clock; held = ''; if (fine) ultra.light(use, day);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
+  clouds = clock; held = ''; if (fine) ultra.light(use, day, true);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to); if (!fine) gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
   drawLand(use, 3); drawCubes(use); drawLife(use, 3); drawSky(use, day); if (rich) drawGlow(day);
   smooth(day);
 }
@@ -549,14 +550,15 @@ function stir() { awake = performance.now() + REST; wake(); }
 function keepUp(took) {
   if (took > 500 || slow < 0) return;
   tries[0] += took; tries[1]++; slow = took > 24 ? slow + 1 : Math.max(0, slow - 1);
-  if (slow <= 20) return;
+  if (slow <= (fine ? 8 : 20)) return;
+  if (fine && !before && ultra.lighter()) { slow = 0; tries = [0, 0]; return; }
   const mean = tries[0] / tries[1]; slow = 0; tries = [0, 0];
   if (before && mean > before.mean * 0.85) { ({ sharp, rich } = before); slow = -1; if (before.fine) level(true); } // give up: this is how fast it goes
   else { before = { mean, sharp, rich, fine }; if (fine) { if (wish === 'ultra') slow = -1; else level(false); } else if (sharp > 0.5) sharp = Math.max(0.5, sharp - 0.2); else if (rich) rich = false; else slow = -1; }
   measure();
 }
 /** Up to ultra, or back down to the normal picture. */
-function gear(up) { fine = up; kit = up ? ultra.kit : plain; [FAR, REACH] = up ? [180, 180] : [weak ? 75 : 130, 120]; ultra.plants(up); held = ''; }
+function gear(up) { fine = up; kit = up ? ultra.kit : plain; [FAR, REACH] = [weak ? 75 : 130, 120]; ultra.plants(up); held = ''; }
 function level(up) {
   gear(up); if (up) canvas.dataset.quality = 'ultra'; else delete canvas.dataset.quality;
   measure();
