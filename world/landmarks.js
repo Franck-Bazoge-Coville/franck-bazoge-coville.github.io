@@ -113,7 +113,7 @@ const SLABS = [['average face', 21, 28], ['eigenface 1', 23, 21], ['eigenface 3'
 
 /* 5. the fort */
 detail('fort', spot(5), 0, 0, (box) => {
-  [[15, 17, C.t1], [15, 26, C.t2], [39, 35, C.t3]].forEach(([n, v, c]) => { // each block stays easy to count: the frame only holds the corners
+  [[15, 17, C.t1], [15, 26, C.t2], [15, 35, C.t3]].forEach(([n, v, c]) => { // each block stays easy to count: the frame only holds the corners
     const m = v + 0.5; box(-0.9, 5.9, m - 3.4, m + 3.4, 12, 12.35, IRON);
     for (const x of [-0.3, 5]) for (const y of [-2.8, 2.5]) box(x, x + 0.3, m + y, m + y + 0.3, 12, 12 + n, IRON);
     box(-0.5, 5.5, m - 3, m + 3, 12 + n, 12.6 + n, IRON); box(0.6, 4.4, m - 1.9, m + 1.9, 12.6 + n, 13.1 + n, dim(IRON, 1.4));
@@ -128,12 +128,12 @@ detail('fort', spot(5), 0, 0, (box) => {
 });
 
 /* 6. the crates, each with a picture of what is inside */
-const ICONS = { // CI/CD: go round again · infrastructure: servers · security: a lock · web: brackets · languages: speech
+const ICONS = { // CI/CD: go round again · infrastructure: servers · security: a lock · code: brackets · languages: speech
   'CI/CD': ['..#####..', '.#.....#.', '#.......#', '#......##', '#.....###', '#........', '#.......#', '.#.....#.', '..#####..'], Infrastructure: ['#########', '#.#.....#', '#########', '.........', '#########', '#.#.....#', '#########', '....#....', '..#####..'],
-  Security: ['...###...', '..#...#..', '..#...#..', '.#######.', '.#######.', '.###.###.', '.###.###.', '.#######.', '.#######.'], Web: ['.........', '..#...#..', '.#...#.#.', '#....#..#', '#...#...#', '#..#....#', '.#.#...#.', '..#...#..', '.........'],
+  Security: ['...###...', '..#...#..', '..#...#..', '.#######.', '.#######.', '.###.###.', '.###.###.', '.#######.', '.#######.'], Code: ['.........', '..#...#..', '.#...#.#.', '#....#..#', '#...#...#', '#..#....#', '.#.#...#.', '..#...#..', '.........'],
   Languages: ['.#######.', '#.......#', '#.##.##.#', '#.......#', '#.#####.#', '#.......#', '.#######.', '..##.....', '.##......'],
 };
-const CRATES = [[-2, 14, C.gold, 'CI/CD'], [5, 20, C.blue, 'Infrastructure'], [1, 27, C.red, 'Security'], [6, 34, C.green, 'Web'], [-3, 40, C.violet, 'Languages']].map(([d, v, c, name], i) => {
+const CRATES = [[-2, 14, C.gold, 'CI/CD'], [5, 20, C.blue, 'Infrastructure'], [1, 27, C.red, 'Security'], [6, 34, C.green, 'Code'], [-3, 40, C.violet, 'Languages']].map(([d, v, c, name], i) => {
   const s = i === 2 ? 4 : 3, u = spot(6) + d, g = ground(u, v) - s * 2; // the crate itself is not part of the ground's height yet when it is placed
   const base = (() => { for (let z = H - 1; z > 0; z--) if (at(u, v, z)) return z + 1; return g; })() - s * 2 - 1;
   detail(`crate${i}`, u, v + 0.5, base, (box) => {

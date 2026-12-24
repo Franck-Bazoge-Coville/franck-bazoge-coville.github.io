@@ -57,8 +57,6 @@ button.more { margin-top: 22px; color: var(--plate); background: var(--beam); } 
 button:focus-visible { outline-offset: -5px; }
 button[aria-pressed='true'] { color: var(--plate); background: var(--gold); }
 .result { min-height: 58px; font-variant-numeric: tabular-nums; } .result b { font-weight: 700; } .result .lost { color: var(--lost); }
-.counts li { display: grid; grid-template-columns: 56px 1fr; gap: 0 14px; margin-top: 16px; font-size: 17px; line-height: 26px; }
-.counts b { font-size: 36px; line-height: 30px; font-weight: 640; } .counts strong { display: block; font-weight: 650; }
 .skills li { margin-top: 12px; font-size: 17px; line-height: 26px; } .skills b { display: block; font-weight: 650; }
 .mail { font-size: clamp(17px, 1.5vw, 20px); font-weight: 650; overflow-wrap: anywhere; }
 .houses { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; } .houses button { min-height: 44px; padding: 0 14px 0 12px; } .houses button::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 9px; background: var(--c); vertical-align: -1px; }
@@ -120,7 +118,7 @@ main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]:not(.clos
   .hold { align-items: flex-end; padding-bottom: 20px; min-height: 100svh; }
   .plate { padding: 26px 24px 28px; width: 100%; } .plate p:not(.meta) { margin-top: 12px; }
   .intro { padding-bottom: 28px; } .intro p { font-size: 18px; line-height: 28px; margin-top: 16px; }
-  .counts li { margin-top: 10px; font-size: 16px; line-height: 22px; } .btns button { flex: 1; padding: 0 8px; }
+  .btns button { flex: 1; padding: 0 8px; }
   .mail { font-size: min(17px, 4.3vw); }
   #strip { display: block; width: 100%; max-width: 330px; margin-top: 12px; image-rendering: pixelated; }
   .shot__foot { display: block; } .shot__foot nav { margin-top: 14px; justify-content: space-between; }
@@ -131,7 +129,7 @@ main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]:not(.clos
 @media (max-width: 820px) and (max-height: 620px) { /* short phones: the same cards, packed closer */
   .hold { padding-bottom: 10px; } .plate { padding: 18px 20px 20px; } h2 { font-size: 29px; } .meta { margin-top: 6px; font-size: 15px; line-height: 20px; }
   .plate p:not(.meta), .links, .btns, .houses { margin-top: 9px; } .plate p:not(.meta) { font-size: 16px; line-height: 23px; } .result { min-height: 46px; } button.more { margin-top: 12px; } .houses { gap: 6px; }
-  .counts li, .skills li { margin-top: 7px; font-size: 15px; line-height: 20px; } #strip { max-width: 250px; margin-top: 9px; } .card { margin-top: 10px; }
+  .skills li { margin-top: 7px; font-size: 15px; line-height: 20px; } #strip { max-width: 250px; margin-top: 9px; } .card { margin-top: 10px; }
 }
 </style>
 </head>
@@ -172,11 +170,11 @@ main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]:not(.clos
     <button type="button" class="more" data-deck="snow" aria-label="More details about Samedis Neige">More details</button>
   </div></div></section>
   <section id="labs"><div class="hold"><div class="plate holo">
-    <h2>Security labs</h2><p class="meta">University of Tartu, 2026. In the towers, one block for each.</p>
-    <ul class="counts">
-      <li><b>15</b><span><strong>Applied Cryptography</strong>From AES up to a TLS client written byte by byte.</span></li>
-      <li><b>39</b><span><strong>Cyberattacks &amp; Response</strong>Lab reports, from Docker escapes to disk forensics.</span></li>
-      <li><b>15</b><span><strong>Web Security</strong>Weeks of attacking my own site, then defending it.</span></li>
+    <h2>Security labs</h2><p class="meta">University of Tartu, 2026. Three courses of 15 weeks, one block a week in the towers.</p>
+    <ul class="skills">
+      <li><b>Applied Cryptography</b>From AES up to a TLS client written byte by byte.</li>
+      <li><b>Cyberattacks &amp; Response</b>39 reports, from Docker escapes to disk forensics.</li>
+      <li><b>Web Security</b>Attacking my own site, then defending it.</li>
     </ul>
     <button type="button" class="more" data-deck="labs" aria-label="More details about the security labs">More details</button>
   </div></div></section>
@@ -186,8 +184,8 @@ main, .top, .label { transition: opacity 200ms; } body:has(.deck[open]:not(.clos
       <li><b>CI/CD</b>GitLab CI, Helm, Docker, least-privilege deploys, secret detection</li>
       <li><b>Infrastructure</b>Kubernetes, PostgreSQL, Valkey, MinIO, Traefik, Ansible, Grafana</li>
       <li><b>Security</b>TLS and PKI, web security, pentesting, forensics</li>
-      <li><b>Web</b>Python and Flask, Laravel, Java, React, Angular</li>
-      <li><b>Languages</b>French (native), English (fluent), Estonian (learning)</li>
+      <li><b>Code</b>Python, Java, PHP, C, JavaScript, SQL, HTML and CSS, with Flask, Laravel, React and Angular</li>
+      <li><b>Languages</b>French (native), English (fluent)</li>
     </ul>
   </div></div></section>
   <section id="contact"><div class="hold"><div class="plate holo">
@@ -278,9 +276,9 @@ strategy:
 <dialog class="deck" id="labs-deck" aria-labelledby="labs-deck-name">
   <div class="deck__head"><h2 id="labs-deck-name">Security labs</h2><form method="dialog"><button>Close</button></form></div>
   <div class="deck__panels">
-    <section style="--i:0" class="panel holo"><h3>Applied Cryptography, 15 pieces</h3><p>Built from the standards, mostly in Python, each one on top of the last.</p><ul><li>A TLS 1.2 client, from the first byte to the encrypted page, with no TLS library</li><li>Signed documents: checking them, and spotting forged ones</li><li>My own certificate authority, and asking if a certificate was revoked</li><li>AES, RSA, HMAC and ECDSA</li><li>A chat client over Tor, and a proof-of-work solver</li><li>An applet for a smart card, and the Estonian ID card</li></ul></section>
-    <section style="--i:1" class="panel holo"><h3>Attack &amp; Response, 39 reports</h3><p>First as the attacker, then as the one who cleans up.</p><ul><li>Getting out of a Docker container</li><li>From a small bug to full control of a machine</li><li>Taking malware apart without running it</li><li>Reading an attack back from disks and Windows logs</li><li>A full penetration test, with its report</li><li>Making a chatbot ignore its orders</li></ul></section>
-    <section style="--i:2" class="panel holo"><h3>Web Security, 15 weeks</h3><p>I built a site on my own server, attacked it, then closed each hole.</p><ul><li>Blind SQL injection and blind XXE: the hole, the attack, the fix</li><li>Uploads: zip bombs, and files that escape their folder</li><li>A login that slows down guessing and refuses leaked passwords</li><li>A security log that visitors can’t forge</li><li>Content Security Policy, cross-site scripting and forged requests</li><li>Clickjacking and tracking</li></ul></section>
+    <section style="--i:0" class="panel holo"><h3>Applied Cryptography</h3><p>Built from the standards, mostly in Python, each one on top of the last.</p><ul><li>A TLS 1.2 client, from the first byte to the encrypted page, with no TLS library</li><li>Signed documents: checking them, and spotting forged ones</li><li>My own certificate authority, and asking if a certificate was revoked</li><li>AES, RSA, HMAC and ECDSA</li><li>A chat client over Tor, and a proof-of-work solver</li><li>An applet for a smart card, and the Estonian ID card</li></ul></section>
+    <section style="--i:1" class="panel holo"><h3>Attack &amp; Response</h3><p>39 reports, first as the attacker, then as the one who cleans up.</p><ul><li>Getting out of a Docker container</li><li>From a small bug to full control of a machine</li><li>Taking malware apart without running it</li><li>Reading an attack back from disks and Windows logs</li><li>A full penetration test, with its report</li><li>Making a chatbot ignore its orders</li></ul></section>
+    <section style="--i:2" class="panel holo"><h3>Web Security</h3><p>I built a site on my own server, attacked it, then closed each hole.</p><ul><li>Blind SQL injection and blind XXE: the hole, the attack, the fix</li><li>Uploads: zip bombs, and files that escape their folder</li><li>A login that slows down guessing and refuses leaked passwords</li><li>A security log that visitors can’t forge</li><li>Content Security Policy, cross-site scripting and forged requests</li><li>Clickjacking and tracking</li></ul></section>
     <section style="--i:3" class="panel holo w12"><h3>Why there is no code here</h3><p>These courses use the same assignments every year, so publishing the answers would break the rules. I can go through any of it with you in an interview.</p></section>
   </div>
 </dialog>
