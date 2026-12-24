@@ -22,6 +22,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Browsers keep files for 10 minutes. With a new address at each deploy, a new page never runs with an old script.
+      - name: Give the script and the world a new address
+        run: |
+          v="${GITHUB_SHA::8}"
+          sed -i "s/\"ring\.js\"/\"ring.js?v=$v\"/; s/\"world\.bin\"/\"world.bin?v=$v\"/" public/index.html
+          sed -i "s/'world\.bin'/'world.bin?v=$v'/" public/ring.js
+          grep -q "ring.js?v=$v" public/index.html && grep -q "world.bin?v=$v" public/index.html && grep -q "world.bin?v=$v" public/ring.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
