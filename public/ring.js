@@ -6,6 +6,7 @@ const weak = (() => { if (!gl) return true; const e = gl.getExtension('WEBGL_deb
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const mod = (n, m) => ((n % m) + m) % m, hash = (a, b) => { let n = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const sections = $$('main > section');
+const scrolled = () => scrollY + document.body.scrollTop; // on a computer the window scrolls, on a phone the body does (see index.html)
 const hex = (s) => [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) / 255), lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), clamp = (x) => Math.min(1, Math.max(0, x));
 /** Numbers about the land, filled in once it has arrived. `spot(k)` is where the landmark of stop k stands. */
 let world, U, V, H, STEP, STOPS, SEA, CHUNK, C, R, MID, HOMES = [];
@@ -200,10 +201,10 @@ function measure() {
   const w = Math.round(view.W * d), h = Math.round(view.H * d);
   if (canvas.width !== w || canvas.height !== h || !paper) { canvas.width = w; canvas.height = h; sheets(w, h); }
   // the point where each card has just settled, and the point where it starts to leave
-  centres = sections.map((s, i) => { const y = s.getBoundingClientRect().top + scrollY; const stay = Math.max(0, s.offsetHeight - innerHeight); return [y + (i ? stay * 0.25 : 0), y + stay * (i ? 0.75 : 0.5)]; });
+  centres = sections.map((s, i) => { const y = s.getBoundingClientRect().top + scrolled(); const stay = Math.max(0, s.offsetHeight - innerHeight); return [y + (i ? stay * 0.25 : 0), y + stay * (i ? 0.75 : 0.5)]; });
 }
 function target() {
-  const y = scrollY;
+  const y = scrolled();
   for (let i = 0; i < centres.length - 1; i++) {
     if (y <= centres[i][1]) return i;
     if (y < centres[i + 1][0]) { const t = (y - centres[i][1]) / (centres[i + 1][0] - centres[i][1]); return i + soft(t); }
@@ -297,7 +298,7 @@ const naming = () => [{ stop: 1, name: 'Traefik', u: BU - 5, v: BA - 3, h: BH + 
   ...HOMES.map((h) => ({ ...h, stop: 2 })), ...world.SLABS.map((s) => ({ ...s, stop: 3 })), ...world.TOWERS.map((t) => ({ ...t, h: t.h + 3, stop: 5 })), ...world.CRATES.map((c) => ({ ...c, stop: 6 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = l.name; el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el, on: false }; });
 let placed = '';
 function place() { // only when the view has changed: nothing here moves by itself
-  const now = `${view.pos} ${view.W} ${view.H} ${scrollY}`; if (now === placed) return; placed = now;
+  const now = `${view.pos} ${view.W} ${view.H} ${scrolled()}`; if (now === placed) return; placed = now;
   const card = sections[Math.round(view.pos)]?.querySelector('.plate')?.getBoundingClientRect();
   for (const l of labels) {
     let on = Math.abs(view.pos - l.stop) < 0.12;
@@ -633,7 +634,8 @@ async function begin() {
   setup(unpack(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
   measure(); view.pos = target();
   addEventListener('resize', () => { measure(); stir(); }); document.addEventListener('visibilitychange', stir);
-  for (const e of ['scroll', 'pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive: true });
+  for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive: true });
+  for (const page of [window, document.body]) page.addEventListener('scroll', stir, { passive: true });
   $$('dialog').forEach((d) => d.addEventListener('close', () => { if (!$('dialog[open]')) stir(); }));
   document.fonts?.ready.then(() => { measure(); stir(); });
   stir();
