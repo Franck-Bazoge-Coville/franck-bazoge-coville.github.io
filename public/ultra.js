@@ -179,7 +179,7 @@ void main() {
   const dim = { land: [SHADE_VS.land, NOTHING_FS], life: [SHADE_VS.life, NOTHING_FS], crowd: [SHADE_VS.crowd, NOTHING_FS] };
   const wet = { land: [flip(VS.land), LOW_FS], life: [flip(VS.life), LOW_FS], crowd: [flip(VS.crowd), LOW_FS], halo: [flip(GLOW_VS), GLOW_FS] };
   const post = { nook: [FULL_VS, NOOK_FS], ease: [FULL_VS, EASE_FS], air: [FULL_VS, AIR_FS], blur: [FULL_VS, BLUR_FS], shine: [FULL_VS, SHINE_FS], last: [FULL_VS, LAST_FS] };
-  const groups = [kit, dim, wet, post], pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const groups = [kit, dim, wet, post], pause = (ms) => new Promise((r) => setTimeout(r, ms)), breath = (ms) => pause(boot.on ? 0 : ms); // behind the curtain of the arrival there is no need to be gentle
   /** Wait until the graphics card has done all it was given, without holding up the page. */
   async function done() { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 3000) await pause(1); gl.deleteSync(f); }
 
@@ -320,11 +320,11 @@ void main() {
   };
 
   /* ---------- may this computer have it? ---------- */
-  let trial = null; const calm = () => !moved && !deploy && !document.hidden && canvas.style.opacity === '1' && !$('dialog[open]');
+  let trial = null; const calm = () => boot.on || !moved && !deploy && !document.hidden && canvas.style.opacity === '1' && !$('dialog[open]');
   /** Draw n ultra pictures out of sight, and give the milliseconds each one took. */
-  async function time(n, warm = false) {
+  async function time(n, warm = false, after) {
     const t = performance.now(), day = aim();
-    try { gear(true); sheetsFor(canvas.width, canvas.height); trial = base.to; for (let i = 0; i < n; i++) draw(day, true); if (warm) draw(day, false); } finally { trial = null; gear(false); }
+    try { gear(true); sheetsFor(canvas.width, canvas.height); trial = base.to; for (let i = 0; i < n; i++) draw(day, true); if (warm) draw(day, false); } finally { trial = null; gear(false); after?.(); }
     await done(); return (performance.now() - t) / n;
   }
   /** The driver finishes a program again when it meets the real sheets: one program per picture, so that the page never stops for long. */
@@ -334,37 +334,38 @@ void main() {
       while (!calm()) await pause(150);
       if (q) known.add(q.p); let now = null;
       if (q) { gl.useProgram = (p) => { now = p; WebGL2RenderingContext.prototype.useProgram.call(gl, p); }; for (const f of draws) gl[f] = (...a) => { if (known.has(now)) WebGL2RenderingContext.prototype[f].apply(gl, a); }; }
-      try { await time(1, true); } finally { delete gl.useProgram; for (const f of draws) delete gl[f]; }
-      await pause(60);
+      await time(1, true, () => { delete gl.useProgram; for (const f of draws) delete gl[f]; });
+      boot.step(boot.p + 0.03); await breath(60);
     }
   }
   async function climb() {
     const file = fetch(home.replace('ring.js', 'ultra.bin')).then((r) => { if (!r.ok) throw new Error(`ultra.bin: ${r.status}`); return r.blob(); });
-    const spare = surface(1, 1, gl.DEPTH_COMPONENT24);
+    const spare = surface(1, 1, gl.DEPTH_COMPONENT24), total = groups.reduce((n, g) => n + Object.keys(g).length, 0), painted = skins(); let made = 0; painted.catch(() => {});
     for (const g of groups) for (const name in g) { // one program at a time, with a breath in between, so that the page never stops
       while (!calm()) await pause(150);
       const q = g[name] = program(...g[name]); await done(); ready(q); gl.useProgram(q.p); for (const [n, unit] of Object.entries(UNIT)) if (q.u[n]) gl.uniform1i(q.u[n], unit);
-      gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, q.u.sides ? parts[0].tex : null); put(UNIT.deep, null); if (g === dim) into(spare); else { gl.bindFramebuffer(gl.FRAMEBUFFER, base.to); gl.viewport(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); held = ''; await done(); await pause(40); // the driver only finishes a program when it is first used
+      gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, q.u.sides ? parts[0].tex : null); put(UNIT.deep, null); if (g === dim) into(spare); else { gl.bindFramebuffer(gl.FRAMEBUFFER, base.to); gl.viewport(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); held = ''; await done(); boot.step(0.2 + 0.5 * ++made / total); await breath(40); // the driver only finishes a program when it is first used
     }
     const pal = new Float32Array(256), kinds = new Int32Array(64); world.pal.forEach(([r, g, b, glow], i) => pal.set([r / 255, g / 255, b / 255, glow], i * 4)); spots = [BU, spot(2), spot(6), C.green];
     [[1, 'grass moss meadow wheat night night2 dusk dusk2'], [2, 'rock rock2'], [3, 'wood trunk'], [4, 'sand sand2 snow snow2'], [5, 'metal metal2'], [6, 'brick'], [7, 'stone stone2 dark dark2'], [8, 'red blue green gold violet'], [9, 'pine pine2 leaf leaf2'], [10, 'ice'], [11, 'path path2'], [12, 'dirt']].forEach(([n, names]) => names.split(' ').forEach((c) => { kinds[C[c]] = n; }));
     for (const q of [kit.land, kit.water, wet.land]) { gl.useProgram(q.p); gl.uniform4fv(q.u['pal[0]'], pal); if (q.u['kinds[0]']) gl.uniform1iv(q.u['kinds[0]'], kinds); }
-    shadow = surface(3072, 1536, gl.DEPTH_COMPONENT24); boatShadow = surface(1536, 768, gl.DEPTH_COMPONENT24); put(UNIT.shadow, shadow.pic); put(UNIT.boats, boatShadow.pic); await skins();
+    shadow = surface(3072, 1536, gl.DEPTH_COMPONENT24); boatShadow = surface(1536, 768, gl.DEPTH_COMPONENT24); put(UNIT.shadow, shadow.pic); put(UNIT.boats, boatShadow.pic); await painted;
     const box = unpack(await new Response((await file).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); await pause(20); lightBox(box);
     { const t = []; let last = await new Promise(requestAnimationFrame); for (let i = 0; i < 12; i++) { const now = await new Promise(requestAnimationFrame); t.push(now - last); last = now; } tick = t.sort((a, b) => a - b)[4]; } // the rhythm of the screen
-    for (let quiet = 0; quiet < 4;) { await pause(200); quiet = calm() ? quiet + 1 : 0; }
+    for (let quiet = 0; quiet < 4 && !boot.on;) { await pause(200); quiet = calm() ? quiet + 1 : 0; }
     if (wish !== 'ultra' && (sharp < 1 || !rich)) return; // already struggling
     const beat = Math.min(tick, 16.7); await warm(); // full size, then small: what is left at any size, and what grows with it
-    let full = 1e3, small = 1e3; await time(4); for (let i = 0; i < 4; i++) { scale = 1; full = Math.min(full, await time(4)); scale = 0.6; small = Math.min(small, await time(4)); await pause(30); } // in turns, since the clock of the graphics chip rises and falls
+    let full = 1e3, small = 1e3; await time(4); for (let i = 0; i < 4; i++) { scale = 1; full = Math.min(full, await time(4)); scale = 0.6; small = Math.min(small, await time(4)); await breath(30); } // in turns, since the clock of the graphics chip rises and falls
     /* this first place is the lightest one: others take up to 1.7 times as long */ const grows = Math.max(full * 0.25, (full - small) / 0.64); canvas.dataset.cost = `${full.toFixed(1)} ${small.toFixed(1)}`;
     if (wish !== 'ultra' && small > beat * 0.55) { scale = 1; return; } // scrolling would not be smooth
     scale = Math.max(0.6, Math.min(full < 3 ? 1 : 0.7, Math.sqrt(Math.max(0, beat * 0.3 - full + grows) / grows))); if (full < 4) api.cap = 2; canvas.dataset.cost += ` scale ${scale.toFixed(2)}`; while (!calm()) await pause(200);
+    if (boot.on) { level(true); draw(aim(), false); await done(); return; } // nobody has seen the normal picture yet
     requestAnimationFrame(() => { // keep the picture that is there, then fade away from it
       if (!held) draw(aim(), false); old = surface(canvas.width, canvas.height); smooth(aim(), old.to); put(UNIT.old, old.pic);
       blend = 0; faded = performance.now(); try { level(true); draw(aim(), false); } catch (e) { level(false); console.error('Ultra stays off:', e); } stir();
       const tidy = () => { if (blend < 1) return setTimeout(tidy, 500); put(UNIT.old, null); drop(old); old = null; }; setTimeout(tidy, 2000);
     });
   }
-  climb().catch((e) => console.error('Ultra stays off:', e));
+  climb().catch((e) => console.error('Ultra stays off:', e)).finally(() => boot.done());
   return api;
 })();

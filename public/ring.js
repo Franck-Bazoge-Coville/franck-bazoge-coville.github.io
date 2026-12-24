@@ -218,10 +218,11 @@ function target() {
 function aim() {
   const i = Math.floor(view.pos), k = view.pos - i, a = DAY[i], b = DAY[Math.min(i + 1, STOPS - 1)], small = view.W <= 820, aspect = view.W / view.H;
   const now = { top: mix(a.top, b.top, k), low: mix(a.low, b.low, k), sun: mix(a.sun, b.sun, k), amb: mix(a.amb, b.amb, k), stars: lerp(a.stars, b.stars, k) };
-  const f = lerp(a.zoom, b.zoom, soft(k)) * (small ? 0.75 : 1);
+  let f = lerp(a.zoom, b.zoom, soft(k)) * (small ? 0.75 : 1);
   view.u = view.pos * STEP;
   const e = soft(k);
   view.cam = [view.u, MID, lerp(a.eye, b.eye, e) + (ARC[i] || 0) * Math.sin(k * Math.PI) ** 2, lerp(a.tilt, b.tilt, e)];
+  if (afar) { const far = afar ** 3; view.cam[2] += 58 * far; view.cam[3] += 0.35 * far; f *= 1 - 0.35 * far; } // coming down from the middle of the ring
   view.lens = [f / aspect, f, small ? 0 : 0.36 * clamp((aspect - 0.9) * 1.6), small ? 0.42 : 0];
   return now;
 }
@@ -542,6 +543,41 @@ function rest(use, day) {
   gl.disable(gl.STENCIL_TEST); smooth(day);
 }
 
+/* ---------- arriving: the ring from afar (see #boot in index.html), while the world loads and ultra is tried out behind it ---------- */
+let afar = 0, left = 0; // afar: how much of the flight is still to come, left: when it started
+const boot = {
+  on: true, el: $('#boot'), pic: $('#boot canvas').getContext('2d'), p: 0, lit: 0,
+  /** Progress from 0 to 1. The ring has 48 blocks. */
+  step(p, text) { if (!this.on) return; this.p = Math.max(this.p, p); if (text) this.el.querySelector('p').textContent = text; },
+  /** 48 blocks in a circle, in the colours of the eight places. They light up with a small hop. */
+  ring(now) {
+    const g = this.pic, turn = still.matches ? 0 : now / 7000, N = 48, X = 620, Y = 330, flat = 0.4, at = (r, a, h) => [X + r * Math.cos(a), Y + r * flat * Math.sin(a) - h];
+    const face = (colour, ...points) => { g.fillStyle = colour; g.beginPath(); points.forEach((q) => g.lineTo(...q)); g.fill(); };
+    this.lit += (this.p * N - this.lit) * (still.matches ? 1 : 0.14); if (this.p * N - this.lit < 0.02) this.lit = this.p * N;
+    g.clearRect(0, 0, 1240, 620);
+    const list = Array.from({ length: N }, (_, i) => ({ i, a: (i / N) * 2 * Math.PI + turn - 1.6 })).sort((x, y) => Math.sin(x.a) - Math.sin(y.a)); // the far side first
+    for (const { i, a } of list) {
+      const on = clamp(this.lit - i), up = Math.sin(on * Math.PI) * 26, rgb = hex(['E8956F', '7CC65A', 'F0BE55', 'D9A25C', 'E9F5FF', 'EE7FA6', '9A7BE0', '62E0F2'][Math.floor(i / 6)]), w = Math.PI / N - 0.012, [b, c] = [a - w, a + w];
+      const tint = (k) => `rgba(${rgb.map((x, j) => Math.round(255 * lerp([0.1, 0.32, 0.56][j], x * k, on))).join()},${lerp(0.5, 1, on)})`, [r0, r1, lo, hi] = [430, 520, up, up + 58];
+      if (Math.sin(a) > 0) face(tint(0.56), at(r1, b, lo), at(r1, c, lo), at(r1, c, hi), at(r1, b, hi)); else face(tint(0.44), at(r0, b, lo), at(r0, c, lo), at(r0, c, hi), at(r0, b, hi));
+      const side = Math.cos(a) > 0 ? c : b; face(tint(0.7), at(r0, side, lo), at(r1, side, lo), at(r1, side, hi), at(r0, side, hi));
+      face(tint(1), at(r0, b, hi), at(r1, b, hi), at(r1, c, hi), at(r0, c, hi));
+    }
+    if (!left || this.lit < N) requestAnimationFrame((t) => this.ring(t));
+  },
+  /** All is ready. The ring stays long enough to be seen, even when everything comes from the browser's memory. */
+  done() { this.step(1, 'Ready'); setTimeout(() => this.open(), Math.max(0, 2200 - performance.now())); },
+  /** Let the visitor in: at the end, after too long a wait, or at the first key, click or turn of the wheel. */
+  open() {
+    if (!this.on) return; this.step(1); this.on = false;
+    const go = () => { left = performance.now(); document.body.classList.add('arrive'); this.el.classList.add('open'); setTimeout(() => { this.el.remove(); document.body.classList.remove('arrive'); }, still.matches ? 0 : 3000); };
+    if (!world || document.hidden) return go();
+    afar = still.matches ? 0 : 1; canvas.style.transition = 'none'; stir(); requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); // the first pictures are the slow ones: they are drawn behind the curtain
+  },
+};
+boot.ring(0); setTimeout(() => boot.open(), 9000);
+for (const e of ['pointerdown', 'click', 'keydown', 'wheel']) addEventListener(e, () => boot.open(), { passive: true, once: true });
+
 /* ---------- when to draw: always while the ring turns, gently while you look around, and not at all once you just read ---------- */
 const REST = 8000; // after this long without a move, a touch or a key, the world slows down and stops
 let nap = 0, moved = false, awake = 0, pace = 1, slow = 0, tries = [0, 0], before = null;
@@ -565,12 +601,13 @@ function level(up) {
 }
 function frame(now) {
   raf = 0;
-  const goal = target(), moves = Math.abs(goal - view.pos) > 0.0004 || Math.abs(view.speed) > 0.002, busy = deploy && clock < deploy.open + 6;
+  if (afar) afar = left ? clamp(1 - (now - left) / 3000) : 1;
+  const goal = target(), moves = afar > 0 || Math.abs(goal - view.pos) > 0.0004 || Math.abs(view.speed) > 0.002, busy = deploy && clock < deploy.open + 6;
   // while you read, only small things move, so fewer pictures are enough: about 30 a second for requests and skiers, 20 for birds and fireflies, 12 where all is slow (boats, water, leaves)
   const beat = moves || deploy || (fine && ultra.fading()) ? 0 : (fine ? [33, 25, 42, 75, 25, 75, 75, 42] : [42, 25, 75, 75, 25, 75, 75, 42])[Math.round(goal)], took = now - last;
   if (took < beat) { wake(beat - took); return; }
   const dt = Math.min(0.1, took / 1000); last = now;
-  if (moves && moved) keepUp(took); moved = moves; // the first step after a pause says nothing about speed
+  if (moves && moved && !afar) keepUp(took); moved = moves; // the first step after a pause says nothing about speed
   if (still.matches || !moves) { view.pos = still.matches ? Math.round(goal) : goal; view.speed = 0; }
   else { // a soft spring without bounce: it eases in as well as out, so wheel steps blend together
     const w = 5, t = Math.min(0.12, took / 1000), x = view.pos - goal, c = view.speed + w * x, f = Math.exp(-w * t);
@@ -586,7 +623,7 @@ function frame(now) {
 /** Ask for the next picture. In between, the browser has nothing at all to do. */
 function wake(wait = 0) {
   if (nap && !wait) { clearTimeout(nap); nap = 0; }
-  if (!world || raf || nap || document.hidden) return;
+  if (!world || boot.on || raf || nap || document.hidden) return;
   if (wait > 12) nap = setTimeout(() => { nap = 0; wake(); }, wait - 8); else raf = requestAnimationFrame(frame);
 }
 
@@ -633,7 +670,7 @@ box.addEventListener('click', (e) => { if (e.target === box) fold(box); });
 const faces = () => world.STONES.forEach((s, i) => { const g = $('#strip').getContext('2d'), p = g.createImageData(28, 30), big = $(`[data-stone='${i}']`); [...s].forEach((c, k) => { const q = parseInt(c, 16) / 15; p.data.set([58 + q * 190, 44 + q * 178, 34 + q * 142, 255], k * 4); }); g.putImageData(p, i * 30, 0); big.getContext('2d').putImageData(p, 0, 0); });
 /** Which house is under the pointer? */
 function houseAt(e) {
-  if (!world || Math.abs(view.pos - 2) > 0.12 || e.target.closest('.plate, a, button, dialog')) return -1;
+  if (!world || boot.on || afar || Math.abs(view.pos - 2) > 0.12 || e.target.closest('.plate, a, button, dialog')) return -1;
   let best = -1, near = Infinity;
   HOMES.forEach(({ u, v, g, tall }, i) => {
     const [x0, y0] = project(u, v - 4, g + tall + 7), [x1, y1, z] = project(u, v + 5, g);
@@ -646,9 +683,12 @@ document.addEventListener('click', (e) => { const i = $('dialog[open]') ? -1 : h
 document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') document.body.style.cursor = !$('dialog[open]') && houseAt(e) >= 0 ? 'pointer' : ''; }, { passive: true });
 
 async function begin() {
+  // phones keep the normal picture: it is made for them, and kinder to the battery
+  const tries = wish === 'ultra' || (wish !== 'max' && !weak && !matchMedia('(pointer: coarse)').matches), high = home.replace('ring.js', 'ultra.js'); // the same ?v= as this file
+  if (tries) for (const [href, as] of [[high, 'script'], [home.replace('ring.js', 'ultra.bin'), 'fetch']]) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', href, as, ...(as === 'fetch' && { crossOrigin: 'anonymous' }) }));
   compile();
   const file = await (await fetch('world.bin')).arrayBuffer();
-  setup(unpack(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+  boot.step(0.1); setup(unpack(await new Response(new Blob([file]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
   measure(); view.pos = target();
   addEventListener('resize', () => { measure(); stir(); }); document.addEventListener('visibilitychange', stir);
   for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive: true });
@@ -656,7 +696,8 @@ async function begin() {
   $$('dialog').forEach((d) => d.addEventListener('close', () => { if (!$('dialog[open]')) stir(); }));
   document.fonts?.ready.then(() => { measure(); stir(); });
   stir();
-  // phones keep the normal picture: it is made for them, and kinder to the battery
-  if (wish === 'ultra' || (wish !== 'max' && !weak && !matchMedia('(pointer: coarse)').matches)) setTimeout(() => { const s = document.createElement('script'); s.src = home.replace('ring.js', 'ultra.js'); document.head.append(s); }, 700); // the same ?v= as this file
+  if (!tries) return boot.done();
+  boot.step(0.2, 'Checking your graphics card');
+  document.head.append(Object.assign(document.createElement('script'), { src: high, onerror: () => boot.open() }));
 }
-if (gl && window.DecompressionStream) begin().catch((e) => console.error('The world could not be loaded:', e)); // without it, the text still reads on the plain sky
+if (gl && window.DecompressionStream) begin().catch((e) => { console.error('The world could not be loaded:', e); boot.open(); }); else boot.open(); // without it, the text still reads on the plain sky
