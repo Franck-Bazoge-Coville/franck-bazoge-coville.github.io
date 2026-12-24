@@ -225,6 +225,7 @@ function mesh(g = grid, s = 1) {
       for (let f = 0; f < 6; f++) {
         const n = FACES[f][0];
         if ((f === 2 && v === D - 1) || (f === 3 && v === 0) || (f === 5 && h === 0)) continue; // the outside of the ring is never seen
+        if ((f === 2 && (v + 1) * s >= MID) || (f === 3 && v * s <= MID)) continue; // the camera never leaves the middle, so these always face away from it
         if (!get(u + n[0], v + n[1], h + n[2])) faces[f === 4 && c === C.water ? 6 : f].push(u, v, h);
       }
     }

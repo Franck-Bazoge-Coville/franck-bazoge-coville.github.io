@@ -1,6 +1,6 @@
 /* The page scrolls, the ring turns. The world itself is built beforehand (world/bake.mjs): here it is only unpacked and drawn. */
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
-const canvas = $('#world'), gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); // edges are smoothed at the end, see EDGES_FS
+const canvas = $('#world'), gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' }); // edges are smoothed at the end, see EDGES_FS
 /** Is there a real graphics card? Without one, the processor draws everything, so the world gets lighter. */
 const weak = (() => { if (!gl) return true; const e = gl.getExtension('WEBGL_debug_renderer_info'); return /llvmpipe|softpipe|swiftshader|software|basic render/i.test(String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); })();
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -135,13 +135,20 @@ void main() {
   vec3 near = 0.5 * (get(p - dir / 6.0) + get(p + dir / 6.0)), wide = near * 0.5 + 0.25 * (get(p - dir * 0.5) + get(p + dir * 0.5));
   float l = light(wide); o = vec4(l < lo || l > hi ? near : wide, 1);
 }`;
-const GLOW_VS = `
+const COPY_FS = `out vec4 o; uniform sampler2D pic; void main() { o = texelFetch(pic, ivec2(gl_FragCoord.xy), 0); }`;
+/** Rectangles of the screen, given in pixels. */
+const BOX_VS = `in vec4 i0; uniform vec2 px; void main() { gl_Position = vec4((i0.xy + vec2(gl_VertexID & 1, gl_VertexID >> 1) * (i0.zw - i0.xy)) * px * 2.0 - 1.0, 0, 1); }`;
+/** Puts the still picture back, with its depth, where something has moved. */
+const RESTORE_FS = `out vec4 o; uniform sampler2D pic, deep; void main() { ivec2 p = ivec2(gl_FragCoord.xy); o = texelFetch(pic, p, 0); gl_FragDepth = texelFetch(deep, p, 0).r; }`;
+const SMALL = 6; // lights up to this size flicker, larger ones are steady
+const GLOW_VS = `const float SMALL = ${SMALL.toFixed(1)};
 in vec4 i0; in vec4 i1; out vec2 q; out vec3 col; ${BEND} uniform float around, night;
 void main() {
   q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
   float d = mod(i0.x - cam.x + around * 0.5, around) - around * 0.5; vec3 w = place(vec3(cam.x + d, i0.yz)), e = look(w);
   e.z += 1.2; e.xy += q * i0.w; gl_Position = screen(e);
-  col = i1.rgb * i1.w * (0.1 + 0.6 * night) * exp(-length(w) / 170.0) * (0.94 + 0.06 * sin(time * 3.0 + i0.x)) * step(-20.0, d);
+  col = i1.rgb * i1.w * (0.1 + 0.6 * night) * exp(-length(w) / 170.0) * (i0.w < SMALL ? 0.94 + 0.06 * sin(time * 3.0 + i0.x) : 0.94) * step(-20.0, d);
+  if (max(col.r, max(col.g, col.b)) < 0.008) gl_Position = vec4(2, 2, 2, 1); // too faint to see
 }`;
 const GLOW_FS = `in vec2 q; in vec3 col; out vec4 o; void main() { float a = max(0.0, 1.0 - length(q)); o = vec4(col * a * a, 0); }`;
 const SKY_VS = `out vec2 q; void main() { q = vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1); gl_Position = vec4(q, 1, 1); }`;
@@ -171,22 +178,27 @@ const arcs = () => DAY.slice(1).map((b, i) => {
   return rise;
 });
 let centres = [], sharp = weak ? 0.6 : 1; // sharp drops when the computer can't keep up
-/** The picture is drawn on a sheet of its own first, so its edges can be smoothed on the way to the screen. */
-let paper = null;
+/** The picture is drawn on a sheet of its own first (paper), so its edges can be smoothed on the way to the screen.
+ *  base: everything that stands still, seen from where you stopped. */
+let paper = null, base = null;
 function sheet(w, h) {
-  if (paper) { gl.deleteFramebuffer(paper.to); gl.deleteTexture(paper.pic); gl.deleteRenderbuffer(paper.depth); }
-  paper = { to: gl.createFramebuffer(), pic: gl.createTexture(), depth: gl.createRenderbuffer() };
-  gl.bindTexture(gl.TEXTURE_2D, paper.pic); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, paper.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, paper.pic, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, paper.depth);
+  const s = { to: gl.createFramebuffer(), pic: null, deep: null }, tex = (kind) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, kind, w, h); const f = kind === gl.RGBA8 ? gl.LINEAR : gl.NEAREST; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE); return t; };
+  s.pic = tex(gl.RGBA8); s.deep = tex(gl.DEPTH24_STENCIL8);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, s.to); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.pic, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, s.deep, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return s;
+}
+function sheets(w, h) {
+  for (const s of [paper, base]) if (s) { gl.deleteFramebuffer(s.to); gl.deleteTexture(s.pic); gl.deleteTexture(s.deep); }
+  paper = sheet(w, h); base = sheet(w, h); held = '';
+  const gw = Math.ceil(w / TILE), gh = Math.ceil(h / TILE), map = () => new Uint8Array(Math.ceil(gw * gh / 4) * 4);
+  grid = { w: gw, h: gh, breeze: map(), clouds: map(), paint: map(), none: map() };
 }
 function measure() {
   view.W = innerWidth; view.H = canvas.clientHeight || innerHeight;
   const d = Math.min(1.5, devicePixelRatio || 1) * sharp;
   const w = Math.round(view.W * d), h = Math.round(view.H * d);
-  if (canvas.width !== w || canvas.height !== h || !paper) { canvas.width = w; canvas.height = h; if (!weak) sheet(w, h); }
+  if (canvas.width !== w || canvas.height !== h || !paper) { canvas.width = w; canvas.height = h; sheets(w, h); }
   // the point where each card has just settled, and the point where it starts to leave
   centres = sections.map((s, i) => { const y = s.getBoundingClientRect().top + scrollY; const stay = Math.max(0, s.offsetHeight - innerHeight); return [y + (i ? stay * 0.25 : 0), y + stay * (i ? 0.75 : 0.5)]; });
 }
@@ -215,8 +227,7 @@ function project(u, v, h) {
 }
 
 /* ---------- things that move ---------- */
-const MAX = 700, live = new Float32Array(MAX * 8);
-let cubes = 0, inks = [];
+const MAX = 700; let live = new Float32Array(MAX * 8), was = new Float32Array(MAX * 8), cubes = 0, had = 0, inks = []; // was: the same list, one picture earlier
 function cube(u, v, h, s, c, su = s, sh = s) { if (cubes < MAX) live.set([u, v, h, s, su, sh, inks[c][0], inks[c][1]], cubes++ * 8); }
 
 /* Requests cross the bridge one after the other. A deploy replaces its middle part. */
@@ -298,7 +309,7 @@ function place() { // only when the view has changed: nothing here moves by itse
 }
 
 /* ---------- drawing ---------- */
-let land, water, sky, life, halo, crowd, edges, parts = [], clones = [], halos, moving, liveBuf, order, rich = !weak, raf = 0, last = 0, drawn = 0;
+let land, water, sky, life, halo, crowd, edges, restore, boxes, boxBuf, parts = [], clones = [], halos, moving, liveBuf, order, rich = !weak, raf = 0, last = 0, drawn = 0;
 const FAR = weak ? 75 : 130; // from here on, half the detail is enough
 /** Which stretches of ring are on the screen, nearest first, without the sides that face away. Returns [first side, how many] pairs. */
 function visible(part, isFar) {
@@ -324,7 +335,7 @@ function visible(part, isFar) {
 }
 const buffer = (t, d, use = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, use); return b; };
 const attr = (i, n, type, norm, stride, at, each = 0) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, norm, stride, at); if (each) gl.vertexAttribDivisor(i, each); };
-function compile() { land = program(LAND_VS, LAND_FS); water = program(WATER_VS, WATER_FS); life = program(LIFE_VS, PLAIN_FS); crowd = program(CUBE_VS, PLAIN_FS); sky = program(SKY_VS, SKY_FS); halo = program(GLOW_VS, GLOW_FS); edges = program(SKY_VS, EDGES_FS); }
+function compile() { land = program(LAND_VS, LAND_FS); water = program(WATER_VS, WATER_FS); life = program(LIFE_VS, PLAIN_FS); crowd = program(CUBE_VS, PLAIN_FS); sky = program(SKY_VS, SKY_FS); halo = program(GLOW_VS, GLOW_FS); edges = program(BOX_VS, weak ? COPY_FS : EDGES_FS); restore = program(BOX_VS, RESTORE_FS); }
 /** The file is a list of arrays behind a JSON note that names them. */
 function unpack(file) {
   const size = new DataView(file).getUint32(0, true), info = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))), data = {}, up = (n) => Math.ceil(n / 4) * 4;
@@ -337,7 +348,7 @@ function setup({ info, data }) {
   ({ u: BU, h: BH, a: BA, b: BB, gapA, gapB } = info.BRIDGE); reach = (gapA - BA) / SPEED; across = (gapB + 1 - gapA) / SPEED;
   inks = info.pal.map(([r, g, b, glow]) => [r << 16 | g << 8 | b, glow]);
   const pal = new Float32Array(256); info.pal.forEach(([r, g, b, glow], i) => pal.set([r / 255, g / 255, b / 255, glow], i * 4));
-  [land, water, life, crowd, sky, halo, edges].forEach(ready);
+  [land, water, life, crowd, sky, halo, edges, restore].forEach(ready); gl.useProgram(restore.p); gl.uniform1i(restore.u.deep, 1);
   // one list of corners for everything made of squares
   const most = Math.max(...info.land.map((l) => l.quads), ...info.kinds.map((k) => k.corners / 4)), corners = new Uint32Array(most * 6);
   for (let q = 0, i = 0, b = 0; q < most; q++, b += 4) { corners[i++] = b; corners[i++] = b + 1; corners[i++] = b + 2; corners[i++] = b; corners[i++] = b + 2; corners[i++] = b + 3; }
@@ -350,7 +361,7 @@ function setup({ info, data }) {
     }
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32UI, 1024, rows, 0, gl.RG_INTEGER, gl.UNSIGNED_INT, words);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    return { tex, groups, scale: i + 1 };
+    return { tex, groups, scale: i + 1, words };
   });
   for (const q of [land, water]) { gl.useProgram(q.p); gl.uniform4fv(q.u['pal[0]'], pal); }
   clones = info.kinds.filter((k) => k.solid || !weak).map((k) => { // one small model, and the list of its clones
@@ -359,78 +370,170 @@ function setup({ info, data }) {
     buffer(gl.ARRAY_BUFFER, data[`look:${k.kind}`]); attr(1, 4, gl.UNSIGNED_BYTE, true, 8, 0); attr(2, 4, gl.UNSIGNED_BYTE, true, 8, 4);
     const at = buffer(gl.ARRAY_BUFFER, data[`at:${k.kind}`]); attr(3, 4, gl.UNSIGNED_SHORT, false, 8, 0, 1);
     const as = buffer(gl.ARRAY_BUFFER, data[`as:${k.kind}`]); attr(4, 4, gl.UNSIGNED_BYTE, true, 8, 0, 1); attr(5, 4, gl.UNSIGNED_BYTE, true, 8, 4, 1);
-    return { ...k, vao, at, as, from: 0 };
+    const m = data[`pos:${k.kind}`], end = (o, f) => { let x = 0; for (let i = o; i < m.length; i += 4) x = f(x, m[i] / 256); return x; }, wide = Math.max(end(0, (a, b) => Math.max(a, Math.abs(b))), end(1, (a, b) => Math.max(a, Math.abs(b)))); // how big it is, at size 1
+    const list = data[`at:${k.kind}`], looks = data[`as:${k.kind}`], sways = looks.some((x, i) => i % 8 === 6 && x);
+    return { ...k, vao, at, as, own: [at, as], from: 0, list, looks, sways, wide, tall: end(2, Math.max), some: sways ? [buffer(gl.ARRAY_BUFFER, list.byteLength, gl.DYNAMIC_DRAW), buffer(gl.ARRAY_BUFFER, looks.byteLength, gl.DYNAMIC_DRAW)] : null };
   });
   gl.bindVertexArray(moving = gl.createVertexArray()); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); liveBuf = buffer(gl.ARRAY_BUFFER, live.byteLength, gl.DYNAMIC_DRAW); attr(3, 4, gl.FLOAT, false, 32, 0, 1); attr(4, 4, gl.FLOAT, false, 32, 16, 1);
-  gl.bindVertexArray(halos = gl.createVertexArray()); buffer(gl.ARRAY_BUFFER, data.glows); attr(3, 4, gl.FLOAT, false, 32, 0, 1); attr(4, 4, gl.FLOAT, false, 32, 16, 1); halos.count = data.glows.length / 8;
-  gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.bindVertexArray(halos = gl.createVertexArray()); buffer(gl.ARRAY_BUFFER, data.glows); attr(3, 4, gl.FLOAT, false, 32, 0, 1); attr(4, 4, gl.FLOAT, false, 32, 16, 1); halos.count = data.glows.length / 8; halos.list = data.glows;
+  gl.bindVertexArray(boxes = gl.createVertexArray()); boxBuf = buffer(gl.ARRAY_BUFFER, 8, gl.DYNAMIC_DRAW); attr(3, 4, gl.UNSIGNED_SHORT, false, 8, 0, 1);
+  gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.frontFace(gl.CW); // seen from outside, the corners of a block go clockwise
   labels = naming(); faces(); $('.wall').hidden = false;
 }
-function drawLand(use) {
+/** what: 1 = what stands still, 2 = what moves, 3 = both. The water far away counts as still. */
+function drawLand(use, what) {
   const seen = parts.map((p, i) => visible(p, i === 1)); drawn = 0;
-  gl.bindVertexArray(order);
+  gl.bindVertexArray(order); gl.enable(gl.CULL_FACE); // the back of a block is never seen
   for (const [q, kind] of [[land, 'dry'], [water, 'wet']]) {
-    if (!seen.some((s) => s[kind].length)) continue;
+    const mine = parts.map((p, i) => (what & (kind === 'wet' && i === 0 ? 2 : 1) ? seen[i][kind] : []));
+    if (!mine.some((l) => l.length)) continue;
     use(q); gl.uniform1f(q.u.rich, rich ? 1 : 0);
     parts.forEach((p, i) => {
-      const list = seen[i][kind]; if (!list.length) return;
+      const list = mine[i]; if (!list.length) return;
       gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.uniform1f(q.u.scale, p.scale);
       for (let j = 0; j < list.length; j += 2) { gl.drawElements(gl.TRIANGLES, list[j + 1] * 6, gl.UNSIGNED_INT, list[j] * 24); drawn += list[j + 1]; }
     });
   }
+  gl.disable(gl.CULL_FACE); return seen;
 }
 const REACH = 120;
-function drawLife() {
+function drawLife(use, what) {
+  use(life); gl.enable(gl.CULL_FACE); lives(what); gl.disable(gl.CULL_FACE);
+}
+function lives(what) {
   const u = life.u, set = (drift, reach, cloud) => { gl.uniform1f(u.drift, drift); gl.uniform1f(u.reach, reach); gl.uniform1f(u.cloud, cloud); };
-  const some = (k, from, n) => {
+  const some = (k, from, n, [at, as] = k.own) => {
     if (n < 1) return;
-    if (k.from !== from) { k.from = from; gl.bindBuffer(gl.ARRAY_BUFFER, k.at); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_SHORT, false, 8, from * 8); gl.bindBuffer(gl.ARRAY_BUFFER, k.as); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, from * 8); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, 8, from * 8 + 4); }
+    gl.bindVertexArray(k.vao);
+    if (k.from !== from || k.at !== at) { k.from = from; k.at = at; gl.bindBuffer(gl.ARRAY_BUFFER, at); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_SHORT, false, 8, from * 8); gl.bindBuffer(gl.ARRAY_BUFFER, as); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, from * 8); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, 8, from * 8 + 4); }
     gl.drawElementsInstanced(gl.TRIANGLES, k.corners * 1.5, gl.UNSIGNED_INT, 0, n); drawn += (n * k.corners) / 4;
   };
-  const N = U / CHUNK, a = Math.floor(view.u / CHUNK) - 1, b = a + 2 + REACH / CHUNK; // only the clones between here and REACH
-  gl.uniform1f(u.around, U); set(0, 1000, 0);
-  for (const k of clones) if (k.solid) { const d = mod(k.u - view.u + 60, U) - 60; if (d > -25 && d < (weak ? 85 : 190)) { gl.bindVertexArray(k.vao); some(k, 0, 1); } }
+  gl.uniform1f(u.around, U);
+  if (what & 1) { set(0, 1000, 0); for (const k of clones) if (k.solid) { const d = mod(k.u - view.u + 60, U) - 60; if (d > -25 && d < (weak ? 85 : 190)) some(k, 0, 1); } }
   if (!rich) return;
   set(0, REACH, 0);
   for (const k of clones) if (k.starts) {
-    gl.bindVertexArray(k.vao); const from = mod(a, N), to = from + b - a;
-    some(k, k.starts[from], k.starts[Math.min(to, N)] - k.starts[from]);
-    if (to > N) some(k, 0, k.starts[to - N]);
+    if (k.sways && what < 3) { if (what === 2) some(k, 0, k.sway, k.some); else some(k, k.sway, k.calm, k.some); } // sorted by hold()
+    else if (what & 1) for (const [from, to] of around(k)) some(k, from, to - from);
   }
-  const cloud = clones.find((k) => k.kind === 'cloud'); set(clock * 0.9, 1000, 1); gl.bindVertexArray(cloud.vao); some(cloud, 0, cloud.count);
+  if (what & 2) { const cloud = clones.find((k) => k.kind === 'cloud'); set(clouds * DRIFT, 1000, 1); some(cloud, 0, cloud.count); }
 }
+/** The clones between here and REACH, as one or two stretches of the list. */
+function around(k) {
+  const N = U / CHUNK, a = Math.floor(view.u / CHUNK) - 1, from = mod(a, N), to = from + 2 + REACH / CHUNK;
+  return to > N ? [[k.starts[from], k.starts[N]], [0, k.starts[to - N]]] : [[k.starts[from], k.starts[to]]];
+}
+const DRIFT = 0.9; // clouds, in blocks a second
+let breeze = 0, clouds = 0, wind = 0; // the clock of water and wind, and the one of the clouds: they move so little between two pictures that they can wait
 function drawGlow(day) {
   gl.useProgram(halo.p); const u = halo.u;
-  gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform1f(u.R, R); gl.uniform1f(u.time, clock); gl.uniform1f(u.around, U); gl.uniform1f(u.night, day.stars);
+  gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform1f(u.R, R); gl.uniform1f(u.time, breeze); gl.uniform1f(u.around, U); gl.uniform1f(u.night, day.stars);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
   gl.bindVertexArray(halos); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, halos.count);
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
-function draw(day) {
+function draw(day, moves = true) {
   const near = (k, r = 0.95) => Math.abs(view.pos - k) < r;
-  cubes = 0;
-  boats(clock); if (near(2)) smoke(clock);
+  [live, was] = [was, live]; had = cubes; cubes = 0;
+  if (moves || Math.abs(clock - breeze) > 0.07) breeze = clock; // boats and smoke are slow as well
+  boats(breeze); if (near(2)) smoke(breeze);
   if (near(0)) birds(clock); if (near(1)) bridge(); if (near(4)) { skiers(clock); snowfall(clock); } if (near(7)) { fireflies(clock); for (let i = 0; i < 24; i++) { const a = clock * 0.22 + (i / 24) * Math.PI * 2; cube(spot(7) + 1, MID + 0.5 + Math.cos(a) * 15.6, world.GATE.h + 0.2 + Math.sin(a) * 15.6, 0.55, C.beam); } }
-  if (paper) gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to);
-  gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
   const use = ({ p, u }) => {
     gl.useProgram(p); gl.uniform4fv(u.cam, view.cam); gl.uniform4fv(u.lens, view.lens); gl.uniform3fv(u.top, day.top); gl.uniform3fv(u.low, day.low);
-    gl.uniform1f(u.R, R); gl.uniform1f(u.glow, day.stars); gl.uniform1f(u.time, clock); gl.uniform3fv(u.sun, day.sun); gl.uniform3fv(u.amb, day.amb);
+    gl.uniform1f(u.R, R); gl.uniform1f(u.glow, day.stars); gl.uniform1f(u.time, breeze); gl.uniform3fv(u.sun, day.sun); gl.uniform3fv(u.amb, day.amb);
   };
-  drawLand(use);
-  if (cubes) { use(crowd); gl.bindVertexArray(moving); gl.bindBuffer(gl.ARRAY_BUFFER, liveBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, cubes * 8); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_INT, 0, cubes); }
-  use(life); drawLife();
-  use(sky); gl.uniform1f(sky.u.stars, day.stars); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); // last, so that only the open sky is worked out
-  if (rich) drawGlow(day);
-  if (!paper) return;
-  gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST);
-  gl.useProgram(edges.p); gl.uniform2f(edges.u.px, 1 / canvas.width, 1 / canvas.height); gl.bindTexture(gl.TEXTURE_2D, paper.pic); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.DEPTH_TEST);
+  if (!moves) { rest(use, day); return; }
+  clouds = clock; held = '';
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
+  drawLand(use, 3); drawCubes(use); drawLife(use, 3); drawSky(use, day); if (rich) drawGlow(day);
+  smooth();
+}
+function drawCubes(use) { if (!cubes) return; use(crowd); gl.enable(gl.CULL_FACE); gl.bindVertexArray(moving); gl.bindBuffer(gl.ARRAY_BUFFER, liveBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, live, 0, cubes * 8); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_INT, 0, cubes); gl.disable(gl.CULL_FACE); }
+function drawSky(use, day) { use(sky); gl.uniform1f(sky.u.stars, day.stars); gl.bindVertexArray(null); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); } // last, so that only the open sky is worked out
+let list = new Uint16Array(4096), many = 0; // rectangles to fill
+function area(x0, y0, x1, y1) { if (many * 4 + 4 > list.length) { const more = new Uint16Array(list.length * 2); more.set(list); list = more; } const i = many++ * 4; list[i] = x0; list[i + 1] = y0; list[i + 2] = Math.min(canvas.width, x1); list[i + 3] = Math.min(canvas.height, y1); }
+function fill() { gl.bindVertexArray(boxes); gl.bindBuffer(gl.ARRAY_BUFFER, boxBuf); gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, many * 4), gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many); }
+/** The finished sheet goes to the screen, with smooth edges on the way. */
+function smooth() {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.useProgram(edges.p); gl.uniform2f(edges.u.px, 1 / canvas.width, 1 / canvas.height);
+  gl.bindTexture(gl.TEXTURE_2D, paper.pic); many = 0; area(0, 0, canvas.width, canvas.height); fill(); gl.enable(gl.DEPTH_TEST);
+}
+
+/* ---------- standing still: most of the picture is kept, and only the tiles where something moves are painted again ---------- */
+const TILE = 16;
+let grid = null, held = '', turn = 0;
+/** Note the tiles that a thing covers. `wide` and `tall` are half its size, in blocks. Returns false when it is not on the screen. */
+function mark(map, u, v, h, wide, tall) {
+  const [cu, , ch, tilt] = view.cam, [lx, ly, ox, oy] = view.lens, s = Math.sin(tilt), k = Math.cos(tilt), a = (u - cu) / R, r = R - h, y = R - r * Math.cos(a) - ch, z = -r * Math.sin(a), far = s * y - k * z;
+  const e0 = Math.max(1, far - wide), e1 = far + wide, X = (v - MID) * lx, Y = (k * y + s * z) * ly, dx = wide * lx, dy = tall * ly, W = canvas.width / 2, T = canvas.height / 2; // from its nearest to its farthest point
+  if (e1 < 1) return false; // behind the camera
+  const least = (n) => n / (n < 0 ? e0 : e1), most = (n) => n / (n > 0 ? e0 : e1), x0 = (least(X - dx) + ox + 1) * W, x1 = (most(X + dx) + ox + 1) * W, y0 = (least(Y - dy) + oy + 1) * T, y1 = (most(Y + dy) + oy + 1) * T;
+  if (x1 < 0 || x0 > 2 * W || y1 < 0 || y0 > 2 * T) return false;
+  const edge = 9, l = Math.max(0, Math.floor((x0 - edge) / TILE)), m = Math.min(grid.w - 1, Math.floor((x1 + edge) / TILE)), b = Math.max(0, Math.floor((y0 - edge) / TILE)), t = Math.min(grid.h - 1, Math.floor((y1 + edge) / TILE)); // smoothing reaches 8 pixels far
+  for (let j = b; j <= t; j++) map.fill(1, j * grid.w + l, j * grid.w + m + 1);
+  return true;
+}
+/** List the marked tiles, joined into long rectangles. */
+function runs(map) {
+  const { w, h } = grid, end = w * h; many = 0;
+  for (let i = map.indexOf(1); i >= 0 && i < end;) {
+    const row = Math.floor(i / w), stop = map.indexOf(0, i), last = Math.min(stop < 0 ? end : stop, (row + 1) * w);
+    area((i - row * w) * TILE, row * TILE, (last - row * w) * TILE, (row + 1) * TILE);
+    i = map.indexOf(1, last);
+  }
+}
+const add = (to, from) => { const a = new Uint32Array(to.buffer), b = new Uint32Array(from.buffer); for (let i = 0; i < a.length; i++) a[i] |= b[i]; };
+/** Just stopped: draw everything that stands still, once, and find out where the rest is. */
+function hold(use, day) {
+  const map = grid.breeze; map.fill(0); clouds = clock; markClouds();
+  if (rich) {
+    for (const k of clones) if (k.sways) { // which ones are on the screen, and close enough to see them sway?
+      const near = [], far = [], px = view.lens[1] * canvas.height / 2;
+      for (const [from, to] of around(k)) for (let i = from; i < to; i++) {
+        const u = k.list[i * 4] / 64, v = k.list[i * 4 + 1] / 64 - 128, h = k.list[i * 4 + 2] / 64, size = k.list[i * 4 + 3] / 1024, d = mod(u - view.u + U / 2, U) - U / 2; if (d > REACH) continue;
+        const bend = k.looks[i * 8 + 6] / 255 * k.tall * size, moves = bend * px / Math.max(1, d) > 0.35;
+        if (mark(moves ? map : grid.none, view.u + d, v, h + k.tall * size / 2, (k.wide * 1.42) * size + bend, (k.tall / 2 + k.wide) * size)) (moves ? near : far).push(i);
+      }
+      k.sway = near.length; k.calm = far.length; const all = near.concat(far), at = new Uint16Array(all.length * 4), as = new Uint8Array(all.length * 8);
+      all.forEach((i, n) => { at.set(k.list.subarray(i * 4, i * 4 + 4), n * 4); as.set(k.looks.subarray(i * 8, i * 8 + 8), n * 8); });
+      gl.bindBuffer(gl.ARRAY_BUFFER, k.some[0]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, at); gl.bindBuffer(gl.ARRAY_BUFFER, k.some[1]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, as);
+    }
+    for (let i = 0, g = halos.list; i < g.length; i += 8) if (g[i + 3] < SMALL) { const d = mod(g[i] - view.u + U / 2, U) - U / 2; if (d > -21) mark(map, view.u + d, g[i + 1], g[i + 2], g[i + 3] + 1.2, g[i + 3] + 1.2); }
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, base.to); gl.clear(gl.DEPTH_BUFFER_BIT);
+  const { wet } = drawLand(use, 1)[0], words = parts[0].words;
+  for (let j = 0; j < wet.length; j += 2) for (let q = wet[j]; q < wet[j] + wet[j + 1]; q++) { const a = words[q * 2], u = (a & 1023) + 0.5; mark(map, view.u + mod(u - view.u + U / 2, U) - U / 2, (a >>> 10 & 63) + 0.5, (a >>> 16 & 127) + 1, 0.75, 0.6); }
+  drawLife(use, 1); drawSky(use, day);
+}
+function markClouds() {
+  grid.clouds.fill(0); if (!rich) return;
+  const k = clones.find((c) => c.kind === 'cloud');
+  for (let i = 0; i < k.list.length; i += 4) { const size = k.list[i + 3] / 1024, w = k.wide * 1.42 * size; mark(grid.clouds, view.u + mod(k.list[i] / 64 + clouds * DRIFT - view.u + U / 2, U) - U / 2, k.list[i + 1] / 64 - 128, k.list[i + 2] / 64 + k.tall * size / 2, w, k.tall * size / 2 + w * 0.3); }
+}
+function rest(use, day) {
+  const { paint } = grid, key = `${view.pos} ${view.W} ${view.H} ${sharp} ${rich}`; paint.fill(0);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  if (key !== held) { breeze = clock; hold(use, day); held = key; paint.fill(1); wind = breeze; turn = 0; }
+  if (wind !== breeze) { wind = breeze; add(paint, grid.breeze); if (Math.abs(clock - clouds) > 0.14) { add(paint, grid.clouds); clouds = clock; markClouds(); add(paint, grid.clouds); } }
+  const cover = (a, i) => mark(paint, a[i], a[i + 1], a[i + 2] + a[i + 5] / 2, (a[i + 3] + a[i + 4]) / 2, (a[i + 5] + a[i + 4]) / 2);
+  for (let i = 0, n = Math.max(cubes, had) * 8; i < n; i += 8) { // where each small thing is, and where it was
+    let same = i < cubes * 8 && i < had * 8; for (let j = 0; same && j < 8; j++) same = live[i + j] === was[i + j];
+    if (!same) { if (i < had * 8) cover(was, i); if (i < cubes * 8) cover(live, i); }
+  }
+  if (paint.indexOf(1) < 0) return; // nothing has moved: the screen keeps what it has, for free
+  // put the still picture back there, and draw what moves on top. The stencil keeps the drawing inside.
+  gl.bindFramebuffer(gl.FRAMEBUFFER, paper.to); gl.enable(gl.STENCIL_TEST); if (turn % 255 === 0) gl.clear(gl.STENCIL_BUFFER_BIT); const id = turn++ % 255 + 1;
+  gl.stencilFunc(gl.ALWAYS, id, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); gl.depthFunc(gl.ALWAYS); gl.useProgram(restore.p); gl.uniform2f(restore.u.px, 1 / canvas.width, 1 / canvas.height);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, base.deep); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, base.pic); runs(paint); fill();
+  gl.depthFunc(gl.LEQUAL); gl.stencilFunc(gl.EQUAL, id, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  drawLand(use, 2); drawCubes(use); drawLife(use, 2); if (rich) drawGlow(day);
+  gl.disable(gl.STENCIL_TEST); smooth();
 }
 
 /* ---------- when to draw: always while the ring turns, gently while you look around, and not at all once you just read ---------- */
-const REST = 12000; // after this long without a move, a touch or a key, the world slows down and stops
-let awake = 0, pace = 1, slow = 0, tries = [0, 0], before = null;
+const REST = 8000; // after this long without a move, a touch or a key, the world slows down and stops
+let nap = 0, moved = false, awake = 0, pace = 1, slow = 0, tries = [0, 0], before = null;
 function stir() { awake = performance.now() + REST; wake(); }
 /** Too slow to follow? Try a lighter picture. If that changes nothing, it was the screen's own rhythm (a battery saver), so go back. */
 function keepUp(took) {
@@ -445,10 +548,11 @@ function keepUp(took) {
 function frame(now) {
   raf = 0;
   const goal = target(), moves = Math.abs(goal - view.pos) > 0.0004 || Math.abs(view.speed) > 0.002, busy = deploy && clock < deploy.open + 6;
-  // while you read, only small things move: 30 frames a second is plenty
-  if (!moves && !deploy && now - last < 30) { wake(); return; }
-  const took = now - last, dt = Math.min(0.05, took / 1000); last = now;
-  if (moves) keepUp(took);
+  // while you read, only small things move, so fewer pictures are enough: about 30 a second for requests and skiers, 20 for birds and fireflies, 12 where all is slow (boats, water, leaves)
+  const beat = moves || deploy ? 0 : [42, 25, 75, 75, 25, 75, 75, 42][Math.round(goal)], took = now - last;
+  if (took < beat) { wake(beat - took); return; }
+  const dt = Math.min(0.1, took / 1000); last = now;
+  if (moves && moved) keepUp(took); moved = moves; // the first step after a pause says nothing about speed
   if (still.matches || !moves) { view.pos = still.matches ? Math.round(goal) : goal; view.speed = 0; }
   else { // a soft spring without bounce: it eases in as well as out, so wheel steps blend together
     const w = 5, t = Math.min(0.12, took / 1000), x = view.pos - goal, c = view.speed + w * x, f = Math.exp(-w * t);
@@ -457,11 +561,16 @@ function frame(now) {
   const quiet = !busy && (still.matches || now > awake || $('dialog[open]'));
   pace = still.matches ? (busy ? 1 : 0) : clamp(pace + (quiet ? -dt / 1.2 : dt / 0.4));
   clock += dt * pace * pace * (3 - 2 * pace); // everything slows down together, like a breath held
-  draw(aim()); place();
+  draw(aim(), moves); place();
   if (canvas.style.opacity !== '1') canvas.style.opacity = 1;
-  if (moves || pace > 0 || busy) wake();
+  if (moves || pace > 0 || busy) wake(beat);
 }
-function wake() { if (world && !raf && !document.hidden) raf = requestAnimationFrame(frame); }
+/** Ask for the next picture. In between, the browser has nothing at all to do. */
+function wake(wait = 0) {
+  if (nap && !wait) { clearTimeout(nap); nap = 0; }
+  if (!world || raf || nap || document.hidden) return;
+  if (wait > 12) nap = setTimeout(() => { nap = 0; wake(); }, wait - 8); else raf = requestAnimationFrame(frame);
+}
 
 /* ---------- screenshots: a house opens its dashboard ---------- */
 const CY = 'Real interface, demo data.';

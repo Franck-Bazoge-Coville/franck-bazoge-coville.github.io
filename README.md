@@ -15,7 +15,7 @@ My portfolio, as a small world made of blocks on the inside of a ring. Plain HTM
 | `world/life.js` | Plants, lanterns and clouds: small models, each cloned many times |
 | `world/landmarks.js` | Details smaller than a block, including the real eigenfaces |
 
-Computers without a graphics card get a lighter world. After 12 seconds without a move, or while a window is open, the world stops and costs nothing. With "reduce motion" on, nothing moves by itself.
+Computers without a graphics card get a lighter world. While you read, only the parts of the picture that move are drawn again. After 8 seconds without a move, or while a window is open, the world stops and costs nothing. With "reduce motion" on, nothing moves by itself.
 
 The numbers are measured: 12 of 3,146 requests lost before the deploy fix, 0 of 3,111 after. The CYedin screenshots show the real app with demo data, like those of Yoddit and Samedis Neige (every child in them is invented).
 The eigenfaces come from the Java app; no photo of a person is published here.
