@@ -13,8 +13,8 @@ FR = {
     'Langue',
   'I build it block by block, then I try to break it.':
     'Je construis bloc par bloc, puis j’essaie de tout casser.',
-  'Engineering student at CY Tech, on exchange in Tartu, Estonia. Looking for a <span class="key">DevSecOps internship from June 2027</span>.':
-    'Je suis en cycle ingénieur à CY Tech, en ce moment en échange à Tartu, en Estonie. Je cherche un <span class="key">stage DevSecOps à partir de juin 2027</span>.',
+  'Engineering student at CY Tech, on exchange in Tartu, Estonia. Looking for a <span class="key">6-month DevSecOps internship from mid-March 2027</span>.':
+    'Je suis en cycle ingénieur à CY Tech, en ce moment en échange à Tartu, en Estonie. Je cherche un <span class="key">stage DevSecOps de 6 mois à partir de la mi-mars 2027</span>.',
   'Python, PostgreSQL, Kubernetes, GitLab CI. Team project, 2026.':
     'Python, PostgreSQL, Kubernetes, GitLab CI. Projet en équipe, 2026.',
   'A small Reddit, from first commit to production. I worked on <span class="key">all of it</span>: the app first, then the pipeline, the cluster and the monitoring.':
@@ -87,8 +87,8 @@ FR = {
     '<b>Langues</b>Français (natif), anglais (courant)',
   'Join the party':
     'On fait équipe ?',
-  'I’m free for four to six months from June 2027, in France, the EU or remote.':
-    'Je cherche un stage de quatre à six mois à partir de juin 2027, en France, dans l’UE ou en télétravail.',
+  'I’m free for six months from mid-March 2027, in France, the EU or remote.':
+    'Je cherche un stage de six mois à partir de la mi-mars 2027, en France, dans l’UE ou en télétravail.',
   'Name':
     'Nom',
   'Class':
