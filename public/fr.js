@@ -77,8 +77,8 @@ FR = {
     'En savoir plus sur les TP de sécurité',
   'Inventory':
     'Inventaire',
-  '<b>CI/CD</b>GitLab CI, Helm, Docker, least-privilege deploys, secret detection':
-    '<b>CI/CD</b>GitLab CI, Helm, Docker, déploiements au moindre privilège, détection de secrets',
+  '<b>CI/CD</b>GitLab CI, Helm, Docker, secret detection':
+    '<b>CI/CD</b>GitLab CI, Helm, Docker, détection de secrets',
   '<b>Security</b>TLS and PKI, web security, pentesting, forensics':
     '<b>Sécurité</b>TLS et PKI, sécurité web, tests d’intrusion, forensique',
   '<b>Code</b>Python, Java, PHP, C, JavaScript, SQL, HTML and CSS, with Flask, Laravel, React and Angular':
@@ -117,8 +117,8 @@ FR = {
     'Les mises à jour en temps réel et les images résistent à la perte d’un serveur. Je l’ai vérifié en en supprimant un.',
   'Load tests, the search for what slows down first, and the size of every part.':
     'Des tests de charge pour trouver ce qui ralentit en premier, puis le réglage des ressources de chaque composant.',
-  'Tests, builds and deploys, with a key cut down to what a deploy needs.':
-    'Tests, builds et déploiements, avec une clé qui n’a que les droits nécessaires.',
+  'Tests, builds and deploys, and a scan that stops everything when a password leaks.':
+    'Tests, builds et déploiements, avec une détection de secrets qui bloque tout en cas de fuite.',
   'The production dashboard, its uptime gauges and the incident log.':
     'Le tableau de bord de production, ses indicateurs de disponibilité et le journal des incidents.',
   'The night the disk filled up':
@@ -157,8 +157,8 @@ FR = {
     'Le déploiement a tenu, avec deux backends disponibles en permanence. Ma prédiction, non : 421 requêtes sur 2 646 ont échoué. Chaque backend n’a que dix connexions à la base, et les plus lentes les occupaient toutes. Les visiteurs suivants étaient refusés, alors que le processeur ne dépassait jamais 20 %. L’autoscaler n’a rien vu, car il ne compte que les requêtes terminées.',
   'What a stolen key could do':
     'Ce qu’une clé volée permettait de faire',
-  'The pipeline deploys with its own key to the cluster. I checked what someone could do with it, then cut it down to what a deploy needs.':
-    'La pipeline a sa propre clé pour déployer sur le cluster. J’ai regardé ce que l’on pouvait faire avec, puis je lui ai laissé uniquement les droits nécessaires.',
+  'The pipeline deploys with its own key to the cluster. I checked what someone could do with it, then cut it down to what a deploy needed at the time.':
+    'La pipeline a sa propre clé pour déployer sur le cluster. J’ai regardé ce que l’on pouvait faire avec, puis je lui ai laissé uniquement les droits nécessaires à ce moment-là.',
   'Before':
     'Avant',
   'After':
@@ -177,6 +177,8 @@ FR = {
     'Non',
   'Delete anything else':
     'Supprimer autre chose',
+  'Then we moved to Helm, which manages its own secrets and removes old objects itself, so the key got these rights back. It still only works in our own part of the cluster.':
+    'Ensuite, nous sommes passés à Helm, qui gère ses propres secrets et supprime lui-même les anciens objets : la clé a donc retrouvé ces droits. Elle ne fonctionne toujours que dans notre partie du cluster.',
   'GitLab’s secret scan also passed when it found something. Now it fails, so a leaked password stops the pipeline before anything is built.':
     'La détection de secrets de GitLab laissait tout passer, même quand elle trouvait quelque chose. Maintenant, elle bloque : un mot de passe oublié dans le code arrête la pipeline avant le build.',
   'Where it slows down':
