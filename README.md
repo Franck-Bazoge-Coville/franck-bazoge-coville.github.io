@@ -9,6 +9,7 @@ My portfolio, as a small world made of blocks on the inside of a ring. Plain HTM
 | File | What it holds |
 |---|---|
 | `public/index.html` | All the text, with the detail panels of each project, and the styles |
+| `public/fr.js` | The French of each text. After changing an English text, change its line here too, or it shows in English |
 | `public/ring.js` | Light, water, camera, moving things, screenshots |
 | `public/ultra.js` | The highest picture level: its own materials, a sun that moves as you scroll, shadows, reflections, bloom |
 | `public/ultra.bin` | Light traced beforehand and the pieces on the ring walls (`world/trim.js`), only downloaded for ultra |

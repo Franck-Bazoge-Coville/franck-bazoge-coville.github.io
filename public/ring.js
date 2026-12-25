@@ -9,6 +9,35 @@ let fine = false, ultra = null; // fine: ultra is on
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const mod = (n, m) => ((n % m) + m) % m, hash = (a, b) => { let n = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const sections = $$('main > section');
+
+/* ---------- English or French. The page is written in English; fr.js holds each of its texts in French, and is only loaded when someone asks for it ---------- */
+let lang = 'en', asked = 'en', FR = null;
+const say = (text) => (lang === 'fr' && FR[text]) || text;
+const words = [['', 'title', document.title]]; // every text of the page: [element, attribute or nothing, English]
+(function read(el) {
+  for (const a of ['aria-label', 'alt']) if (el.getAttribute(a)) words.push([el, a, el.getAttribute(a)]);
+  if (el.matches('pre, script, #result, #boot p')) return; // code stays code, and the other two are written by this script
+  if ([...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) words.push([el, '', el.innerHTML]); else [...el.children].forEach(read);
+})(document.body);
+async function speak(to) {
+  asked = to;
+  if (to === 'fr' && !FR) await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: home.replace('ring.js', 'fr.js'), onload: ok, onerror: no })));
+  if (asked !== to || lang === to) return; // changed again in the meantime
+  lang = document.documentElement.lang = to;
+  for (const [el, a, text] of words) if (!el) document.title = say(text); else if (a) el.setAttribute(a, say(text)); else el.innerHTML = say(text);
+  $$('[data-cv]').forEach((a) => { a.href = `cv/Franck-Bazoge-Coville-CV${to === 'fr' ? '-FR' : ''}.pdf`; });
+  $$('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === to));
+  tell(); labels.forEach((l) => { l.el.textContent = say(l.name); l.wide = 0; }); placed = '';
+  if (world) stir();
+}
+$$('[data-lang]').forEach((b) => b.addEventListener('click', async () => {
+  const to = b.dataset.lang, q = new URLSearchParams(location.search); if (to === asked) return;
+  try { await speak(to); } catch { asked = lang; } if (lang !== to) return; // no connection: it stays as it is
+  document.body.classList.add('turned'); setTimeout(() => { document.body.classList.remove('turned'); placed = ''; stir(); }, 400); // once the card has its full size again, no name shows behind it
+  if (to === 'fr') q.set('lang', 'fr'); else q.delete('lang'); // the address can be shared as it is
+  history.replaceState(null, '', location.pathname + (`${q}` && `?${q}`) + location.hash);
+  try { localStorage.lang = to; } catch { /* private window: the choice lasts as long as the page */ }
+}));
 const scrolled = () => scrollY + document.body.scrollTop; // on a computer the window scrolls, on a phone the body does (see index.html)
 const hex = (s) => [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) / 255), lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), clamp = (x) => Math.min(1, Math.max(0, x));
 /** Numbers about the land, filled in once it has arrived. `spot(k)` is where the landmark of stop k stands. */
@@ -246,9 +275,11 @@ function start(run) {
   const k0 = Math.ceil((open - reach - across) / EVERY);
   deploy = { run, open, k0, shut: (k0 + LOST - 1) * EVERY + reach + 0.12 };
   $$('[data-run]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.run === run));
-  $('#result').innerHTML = run === 'before' ? '<b class="lost">12 of 3,146 requests lost.</b> Few, but it could happen at every deploy.' : '<b class="key">0 of 3,111 requests lost.</b> The new bridge is in place first.';
-  stir();
+  told = run; tell(); stir();
 }
+let told = 'idle';
+const TOLD = { idle: 'Each block is a request. Deploy, and watch the bridge.', before: '<b class="lost">12 of 3,146 requests lost.</b> Few, but it could happen at every deploy.', after: '<b class="key">0 of 3,111 requests lost.</b> The new bridge is in place first.' };
+function tell() { $('#result').innerHTML = say(TOLD[told]); placed = ''; } // the card may have grown over a name
 $$('[data-run]').forEach((b) => b.addEventListener('click', () => start(b.dataset.run)));
 function span(dh, du, c) { for (let v = gapA; v <= gapB; v++) cube(BU + 0.5 + du, v + 0.5, BH - 2 + dh, 1, v % 4 === 2 ? C.gold : c, 5, 2); }
 function bridge() {
@@ -300,16 +331,16 @@ function boats(t) {
 /* names beside the landmarks */
 let labels = [];
 const naming = () => [{ stop: 1, name: 'Traefik', u: BU - 5, v: BA - 3, h: BH + 13 }, { stop: 1, name: 'nginx', u: BU - 3, v: (gapA + gapB) / 2, h: BH + 5 }, { stop: 1, name: 'app', u: BU - 5, v: BB + 3, h: BH + 13 },
-  ...HOMES.map((h) => ({ ...h, stop: 2 })), ...world.SLABS.map((s) => ({ ...s, stop: 3 })), ...world.TOWERS.map((t) => ({ ...t, h: t.h + 3, stop: 5 })), ...world.CRATES.map((c) => ({ ...c, stop: 6 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = l.name; el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el, on: false }; });
+  ...HOMES.map((h) => ({ ...h, stop: 2 })), ...world.SLABS.map((s) => ({ ...s, stop: 3 })), ...world.TOWERS.map((t) => ({ ...t, h: t.h + 3, stop: 5 })), ...world.CRATES.map((c) => ({ ...c, stop: 6 }))].map((l) => { const el = document.createElement('span'); el.className = 'label'; el.textContent = say(l.name); el.setAttribute('aria-hidden', 'true'); document.body.append(el); return { ...l, el, on: false }; });
 let placed = '';
 function place() { // only when the view has changed: nothing here moves by itself
   const now = `${view.pos} ${view.W} ${view.H} ${scrolled()}`; if (now === placed) return; placed = now;
-  const card = sections[Math.round(view.pos)]?.querySelector('.plate')?.getBoundingClientRect();
+  const cards = [sections[Math.round(view.pos)]?.querySelector('.plate'), $('.flags')].flatMap((el) => (el ? [el.getBoundingClientRect()] : []));
   for (const l of labels) {
     let on = Math.abs(view.pos - l.stop) < 0.12;
     if (on) { const [x0, y0] = project(l.u, l.v, l.h), y = Math.max(18, y0), half = (l.wide ||= l.el.offsetWidth) / 2 + 6, x = Math.min(view.W - half, Math.max(half, x0)); // never cut off at the edge
       l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
-      if (card && x + half > card.left && x - half < card.right && y + 13 > card.top && y - 13 < card.bottom) on = false; } // the card is see-through: no name behind its text
+      if (cards.some((c) => x + half > c.left && x - half < c.right && y + 13 > c.top && y - 13 < c.bottom)) on = false; } // the card and the flags are see-through: no name behind them
     if (on !== l.on) { l.on = on; l.el.style.opacity = on ? 1 : 0; }
   }
 }
@@ -548,7 +579,7 @@ let afar = 0, left = 0; // afar: how much of the flight is still to come, left: 
 const boot = {
   on: true, el: $('#boot'), pic: $('#boot canvas').getContext('2d'), p: 0, lit: 0,
   /** Progress from 0 to 1. The ring has 48 blocks. */
-  step(p, text) { if (!this.on) return; this.p = Math.max(this.p, p); if (text) this.el.querySelector('p').textContent = text; },
+  step(p, text) { if (!this.on) return; this.p = Math.max(this.p, p); if (text) this.el.querySelector('p').textContent = say(text); },
   /** 48 blocks in a circle, in the colours of the eight places. They light up with a small hop. */
   ring(now) {
     const g = this.pic, turn = still.matches ? 0 : now / 7000, N = 48, X = 620, Y = 330, flat = 0.4, at = (r, a, h) => [X + r * Math.cos(a), Y + r * flat * Math.sin(a) - h];
@@ -631,8 +662,8 @@ function wake(wait = 0) {
 const CY = 'Real interface, demo data.';
 const SHOTS = {
   cyedin: [...[['etudiant', 'Students', 'Applications, the current internship and its three signatures.'], ['entreprise', 'Companies', 'Offers to publish, candidates to accept or refuse.'], ['admin', 'Admins', 'Every account and offer, with new companies to approve.'], ['tuteur', 'Tutors', 'The students they follow, and the agreements left to sign.'], ['jury', 'Juries', 'Internship files to read and approve.']]
-    .map(([file, name, text]) => ({ src: `assets/cyedin-${file}.webp`, w: 1600, h: 1000, name, text: `${text} ${CY}` })),
-    { src: 'assets/cyedin-import.webp', w: 798, h: 550, name: 'Accounts from a file', text: `Four lines are ready, three are refused, each with its reason. ${CY}` }],
+    .map(([file, name, text]) => ({ src: `assets/cyedin-${file}.webp`, w: 1600, h: 1000, name, text, note: CY })),
+    { src: 'assets/cyedin-import.webp', w: 798, h: 550, name: 'Accounts from a file', text: 'Four lines are ready, three are refused, each with its reason.', note: CY }],
   yoddit: [
     { src: 'assets/yoddit-grafana.webp', w: 1560, h: 913, name: 'Yoddit in production', text: 'Grafana during a load spike: the backend grew from 2 to 5 pods, and none of the 5,484 requests failed. The blue band marks the scale-up.' },
     { src: 'assets/yoddit-app.webp', w: 1240, h: 1050, name: 'The app', text: 'The feed as a visitor sees it, running on my computer with demo posts.' },
@@ -644,8 +675,8 @@ const SHOTS = {
 const box = $('#shot'); let set = [], shown = 0;
 function show(i) {
   shown = mod(i, set.length); const s = set[shown], img = $('#shot img');
-  img.removeAttribute('src'); img.width = s.w; img.height = s.h; img.alt = `Screenshot: ${s.name}`; img.src = s.src;
-  $('#shot h2').textContent = s.name; $('#shot-text').textContent = s.text; $('#shot nav').hidden = set.length < 2; $('#shot-n').textContent = `${shown + 1} of ${set.length}`;
+  img.removeAttribute('src'); img.width = s.w; img.height = s.h; img.alt = `${say('Screenshot:')} ${say(s.name)}`; img.src = s.src;
+  $('#shot h2').textContent = say(s.name); $('#shot-text').textContent = say(s.text) + (s.note ? ` ${say(s.note)}` : ''); $('#shot nav').hidden = set.length < 2; $('#shot-n').textContent = `${shown + 1} ${say('of')} ${set.length}`;
 }
 function openShot(name, i = 0) { set = SHOTS[name]; show(i); box.showModal(); }
 /** Close a window, once its panels have folded away. Without animations (reduced motion) it closes at once. */
@@ -681,6 +712,8 @@ function houseAt(e) {
 const shotOf = (i) => SHOTS.cyedin.findIndex((s) => s.name === HOMES[i].name);
 document.addEventListener('click', (e) => { const i = $('dialog[open]') ? -1 : houseAt(e); if (i >= 0) openShot('cyedin', shotOf(i)); });
 document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') document.body.style.cursor = !$('dialog[open]') && houseAt(e) >= 0 ? 'pointer' : ''; }, { passive: true });
+
+{ let kept; try { kept = localStorage.lang; } catch { /* not allowed to look */ } if ((new URLSearchParams(location.search).get('lang') ?? kept) === 'fr') speak('fr').catch(() => { asked = 'en'; }); }
 
 async function begin() {
   // phones keep the normal picture: it is made for them, and kinder to the battery
