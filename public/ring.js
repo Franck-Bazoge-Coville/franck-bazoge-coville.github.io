@@ -474,7 +474,7 @@ function drawGlow(day) {
 function draw(day, moves = true) {
   const near = (k, r = 0.95) => Math.abs(view.pos - k) < r;
   [live, was] = [was, live]; had = cubes; cubes = 0;
-  if (moves || Math.abs(clock - breeze) > 0.07) breeze = clock; // boats and smoke are slow as well
+  if (moves || Math.abs(clock - breeze) > (weak ? 0.07 : 0.02)) breeze = clock; // boats and smoke go with them
   boats(breeze); if (near(2)) smoke(breeze);
   if (near(0)) birds(clock); if (near(1)) bridge(); if (near(4)) { skiers(clock); snowfall(clock); } if (near(7)) { fireflies(clock); for (let i = 0; i < 24; i++) { const a = clock * 0.22 + (i / 24) * Math.PI * 2; cube(spot(7) + 1, MID + 0.5 + Math.cos(a) * 15.6, world.GATE.h + 0.2 + Math.sin(a) * 15.6, 0.55, C.beam); } }
   const use = ({ p, u }) => {
@@ -634,8 +634,8 @@ function frame(now) {
   raf = 0;
   if (afar) afar = left ? clamp(1 - (now - left) / 3000) : 1;
   const goal = target(), moves = afar > 0 || Math.abs(goal - view.pos) > 0.0004 || Math.abs(view.speed) > 0.002, busy = deploy && clock < deploy.open + 6;
-  // while you read, only small things move, so fewer pictures are enough: about 30 a second for requests and skiers, 20 for birds and fireflies, 12 where all is slow (boats, water, leaves)
-  const beat = moves || deploy || (fine && ultra.fading()) ? 0 : (fine ? [33, 25, 42, 75, 25, 75, 75, 42] : [42, 25, 75, 75, 25, 75, 75, 42])[Math.round(goal)], took = now - last;
+  // while you read, only small things move, so fewer pictures are enough: about 30 a second. Fewer than that, and you see boats and grass move in steps. Without a graphics card: down to 12 where all is slow
+  const beat = moves || deploy || (fine && ultra.fading()) ? 0 : (weak ? [42, 25, 75, 75, 25, 75, 75, 42] : [33, 25, 33, 33, 25, 33, 33, 33])[Math.round(goal)], took = now - last;
   if (took < beat) { wake(beat - took); return; }
   const dt = Math.min(0.1, took / 1000); last = now;
   if (moves && moved && !afar) keepUp(took); moved = moves; // the first step after a pause says nothing about speed
